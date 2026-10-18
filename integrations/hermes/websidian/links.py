@@ -15,7 +15,7 @@ from __future__ import annotations
 import os
 import sys
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 try:  # imported as part of the plugin package
     from . import sites
@@ -54,6 +54,34 @@ def relative_note_path(path: str, vault_path: str, base: Optional[str] = None) -
 
 def _looks_windows_abs(p: str) -> bool:
     return len(p) > 2 and p[1] == ":" and p[2] in "\\/"
+
+
+# Hermes's ``platform`` for sessions on the machine itself; any other name (telegram, discord, slack,
+# whatsapp, a plugin platform, ...) is a chat that may be read on another device.
+LOCAL_PLATFORMS = frozenset({"", "cli", "local", "tui", "desktop", "api_server", "webhook"})
+
+
+def is_chat_platform(platform: Any) -> bool:
+    return str(platform or "").strip().lower() not in LOCAL_PLATFORMS
+
+
+def is_loopback_url(url: str) -> bool:
+    try:
+        host = (urlsplit(str(url)).hostname or "").lower()
+    except ValueError:
+        return False
+    return host in ("localhost", "::1", "0.0.0.0") or host.endswith(".localhost") or host.startswith("127.")
+
+
+def chat_url(url: str, public_base: str, chat_base: str = "") -> str:
+    """``url`` as a link that opens from a chat on another device: unchanged unless it is a loopback
+    address; then re-based from ``public_base`` onto ``chat_base``, or ``""`` when there is no way to reach it."""
+    if not url or not is_loopback_url(url):
+        return url
+    base = str(public_base or "").rstrip("/")
+    if chat_base and base and (url == base or url.startswith(base + "/") or url.startswith(base + "?")):
+        return chat_base.rstrip("/") + url[len(base):]
+    return ""
 
 
 def note_rel_to_url_path(rel: str) -> str:
@@ -122,7 +150,7 @@ def format_links_block(entries: List[Mapping[str, str]], heading: str = "Notes u
             name = e['rel'][:-3] if e['rel'].lower().endswith('.md') else e['rel']
             lines.append(f"- {name}: {e['view']}" + (f" (edit: {e['edit']})" if e.get("edit") else ""))
         else:
-            lines.append(f"- {e['rel']} (no url configured for this vault)")
+            lines.append(f"- {e['rel']} ({e.get('no_link') or 'no url configured for this vault'})")
     return "\n".join(lines)
 
 

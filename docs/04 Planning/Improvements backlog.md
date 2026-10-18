@@ -2,7 +2,7 @@
 title: Improvements backlog
 tags: [websidian, planning]
 aliases: [Suggestions, Backlog]
-updated: 2026-09-23
+updated: 2026-10-18
 order: 3
 description: Suggestions ranked by value for effort
 ---
@@ -51,6 +51,9 @@ Suggestions ranked by value for effort. **P1** = next, **P2** = soon, **P3** = l
 | 21 | Plugin API (server markdown-it hooks + editor extensions) |
 | 22 | Comments and review annotations for non-editors |
 | 23 | Static export for CDN-only hosting |
+| 24h | Hermes plugin: post one *Saving notes…* message with `ctx.post_message` and edit it as notes land, instead of only the reply footer — gateway only, Hermes after v0.22.2 ([[Hermes plugin]]) |
+| 24i | Hermes plugin: `post_compaction` — re-add the vault list if Hermes is seen forgetting it in long chats |
+| 24j | Hermes plugin: `on_session_delete` (now also on archive) — forget the agent panel's stored Hermes session for that id |
 
 ## For agent memory
 See [[Agent memory and second brain]].

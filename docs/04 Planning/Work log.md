@@ -10,6 +10,13 @@ description: What changed each session, newest first
 
 Newest first. One entry per working session: what changed, what was learned, what is next.
 
+## 2026-10-18 — chat-aware links from the Hermes plugin
+
+- Read Hermes's `main` of the last day for what helps Websidian. Used now: plugin slash commands receive the calling session (`platform`, `session_id`, `source`, `session_key`) through one dispatcher, `hermes_cli/plugin_command_dispatch.py` (commit `0975937`, after v0.22.2). Noted for later: `ctx.post_message` (post and edit one status message), `post_compaction`, `on_session_delete` now firing on archive — [[Improvements backlog]].
+- **`/brain` and the *Notes updated* footer give links that open where you are**: in a messaging chat, a `localhost` dashboard link moves onto the new `dashboard.chat_base`, or, without it, the note is named with a one-line fix instead of a link that fails on a phone. CLI, TUI, Desktop and older Hermes are unchanged. The footer hook already received `platform`; `/brain` now declares it — [[Hermes plugin#What it does]].
+- Tested: 9 new plugin tests (117 pass), and the handler run through Hermes's real dispatcher fetched from GitHub (Telegram gets the `chat_base` link, the CLI the localhost one). Not yet seen in a real Telegram chat.
+- Also from that day's Hermes: the gateway no longer blocks on a shell-hook consent prompt when started in the background (`ec2fe8c`) — a likely cause of the gateway that stopped on the Mac Studio, worth a Hermes update there.
+
 ## 2026-09-23 — `hermes01` redeployed; the agents signed in
 
 - Redeployed `main` to `hermes01` after Docker came back: the stamp reads a clean revision (the installer fix for untracked files works), only the Websidian process was restarted, and `/_health` lists all three sites.
