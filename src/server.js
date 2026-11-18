@@ -25,6 +25,7 @@ const { sectionPage, sectionAppendix } = require('./sections');
 const seo = require('./seo');
 const hooks = require('./hooks');
 const editor = require('./editor');
+const embedApi = require('./embed');
 const { createEsm, nodeModulesDirs, packageDir } = require('./esm');
 const { resolveProxyAuth, middleware: proxyAuthMiddleware } = require('./proxyauth');
 const { isServableAttachment, SVG_CSP, makeNonce, pageCsp } = require('./untrusted');
@@ -128,6 +129,9 @@ app.use(proxyAuthMiddleware(proxyAuth, { trustProxy: !!config.trustProxy, log })
 const r = express.Router();          // everything below is mounted at BASE
 app.use(BASE || '/', r);
 if (BASE) app.get('/', (req, res) => res.redirect(BASE + '/'));
+// Public library files only (no vault content): any page may use them. The embed kit (src/embed.js) loads its
+// stylesheet, KaTeX's fonts and Mermaid from here into other sites, and browsers refuse cross-origin fonts without this.
+r.use(['/_static', '/_vendor'], (req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next(); });
 r.use('/_static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '7d', immutable: true }));
 // Browser libraries served from node_modules, so the site has no external dependencies. Found the way Node
 // finds them, so a hoisted install (the OpenClaw plugin's bundled runtime) works too.
@@ -211,6 +215,9 @@ r.get('/:site/_explore', (req, res, next) => {
   const focus = req.query.focus ? String(req.query.focus) : '';
   res.type('html').send(exploreDocument({ vault, vaults, config, focus: vault.notes.has(focus) ? focus : '', siteLang: config.lang, nonce: res.locals.cspNonce, shell: graphShell(req), theme: graphTheme(req) }));
 });
+
+// Headless embedding (src/embed.js): the vault as JSON for <websidian-vault> on another site, with CORS.
+embedApi.install(r, { config, bySlug, getRendered, stampOf, etagFor, sendConditional, log });
 
 // Search: MiniSearch index over the cached plain text, rebuilt when notes change.
 r.get('/:site/_search', searchLimiter.middleware(), async (req, res, next) => {

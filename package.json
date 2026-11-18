@@ -9,7 +9,8 @@
     "pack:openclaw": "node integrations/openclaw/websidian/deploy/pack.mjs",
     "dev": "node --watch src/server.js",
     "demo": "node -e \"process.env.WEBSIDIAN_CONFIG='demo/websidian.config.json';require('./src/server.js')\"",
-    "test": "node --test \"test/**/*.test.js\" \"integrations/openclaw/websidian/test/*.test.js\""
+    "test": "node --test \"test/**/*.test.js\" \"integrations/openclaw/websidian/test/*.test.js\"",
+    "demo:embed": "node demo/embed/serve.js"
   },
   "license": "MIT",
   "engines": {

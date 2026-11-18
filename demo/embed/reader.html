@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" data-paper="sepia">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Websidian Handbook</title>
+<link rel="stylesheet" href="http://127.0.0.1:8093/_static/websidian-embed.css?v=6">
+<script src="http://127.0.0.1:8093/_static/websidian-embed.js?v=6" defer></script>
+<script src="switcher.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+  /* A book: one column, chapters in a drawer, the reader picks paper and type size. */
+  :root[data-paper="paper"] { --page: #ffffff; --ink: #1d1d1f; --soft: #6e6e73; --line: #e5e5ea; color-scheme: light; }
+  :root[data-paper="sepia"] { --page: #f6efe2; --ink: #3b2f22; --soft: #85735c; --line: #e3d6bf; color-scheme: light; }
+  :root[data-paper="night"] { --page: #16161a; --ink: #d8d4cc; --soft: #8e8a82; --line: #2c2c33; color-scheme: dark; }
+  :root { --size: 19px; --wsd-accent: #b4532a; --wsd-bg: var(--page); --wsd-font: Literata, Georgia, serif; --wsd-scroll-offset: 70px; }
+  :root[data-paper="night"] { --wsd-accent: #e0a36b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: var(--size)/1.75 Literata, Georgia, serif; transition: background .25s, color .25s; }
+  .progress { position: fixed; top: 0; left: 0; height: 3px; background: var(--wsd-accent); width: 0; z-index: 40; }
+  .chrome { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 10px 18px; background: color-mix(in srgb, var(--page) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); font: 14px system-ui, sans-serif; transition: transform .25s; }
+  body.hide-chrome .chrome { transform: translateY(-100%); }
+  .chrome button, .chrome select { font: inherit; background: none; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  .chrome .book { font-weight: 650; margin-inline-end: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chrome .book span { color: var(--soft); font-weight: 400; }
+  .drawer { position: fixed; inset: 0 auto 0 0; width: min(360px, 88vw); background: var(--page); border-inline-end: 1px solid var(--line); z-index: 50; transform: translateX(-102%); transition: transform .25s ease; overflow: auto; padding: 22px 16px; font: 15px system-ui, sans-serif; box-shadow: 0 0 60px rgba(0,0,0,.2); }
+  .drawer.open { transform: none; }
+  .drawer h2 { font: 700 13px system-ui; text-transform: uppercase; letter-spacing: .1em; color: var(--soft); margin: 0 8px 12px; }
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.3); z-index: 45; opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .drawer.open + .scrim { opacity: 1; pointer-events: auto; }
+  main { max-width: 70ch; margin: 0 auto; padding: 56px 24px 30px; }
+  .chapter-no { font: 600 13px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .16em; color: var(--wsd-accent); text-align: center; }
+  main websidian-vault .wsd-doc { font-size: 1em; line-height: 1.75; }
+  main websidian-vault .wsd-doc > h1:first-child { text-align: center; font-size: 2.1em; margin: 8px 0 34px; }
+  main websidian-vault .wsd-doc h2 { border: 0; }
+  main websidian-vault .wsd-doc :is(pre, code, table) { font-size: .8em; }
+  .end { text-align: center; color: var(--soft); margin: 50px 0 10px; font-size: 15px; }
+  .end::before { content: "❦"; display: block; font-size: 24px; color: var(--wsd-accent); margin-bottom: 10px; }
+  main websidian-pager { font: 15px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<header class="chrome">
+  <button id="open" aria-label="Chapters">☰ Chapters</button>
+  <div class="book">The Websidian Handbook <span>· <websidian-field for="book" name="title"></websidian-field></span></div>
+  <button id="smaller" aria-label="Smaller text">A−</button><button id="bigger" aria-label="Larger text">A+</button>
+  <select id="paper" aria-label="Paper"><option value="paper">Paper</option><option value="sepia" selected>Sepia</option><option value="night">Night</option></select>
+</header>
+<aside class="drawer" id="drawer"><h2>Chapters</h2><websidian-nav for="book" open-depth="1"></websidian-nav></aside>
+<div class="scrim" id="scrim"></div>
+<main>
+  <div class="chapter-no"><websidian-field for="book" name="folder"></websidian-field> · <websidian-field for="book" name="minutes"></websidian-field></div>
+  <websidian-vault id="book" src="http://127.0.0.1:8093/websidian/" routing="query" param="chapter" hide-section set-title="{title} · The Websidian Handbook"></websidian-vault>
+  <p class="end">End of chapter</p>
+  <websidian-pager for="book" sequence="tree" labels="Previous chapter|Next chapter"></websidian-pager>
+</main>
+<script>
+  const root = document.documentElement, drawer = document.getElementById('drawer');
+  const prefs = (() => { try { return JSON.parse(localStorage.getItem('handbook-prefs') || '{}'); } catch { return {}; } })();
+  const save = () => { try { localStorage.setItem('handbook-prefs', JSON.stringify(prefs)); } catch {} };
+  const apply = () => { root.dataset.paper = prefs.paper || 'sepia'; root.style.setProperty('--size', (prefs.size || 19) + 'px'); document.getElementById('paper').value = root.dataset.paper; window.Websidian && Websidian.refresh(); };
+  apply();
+  document.getElementById('paper').onchange = e => { prefs.paper = e.target.value; save(); apply(); };
+  document.getElementById('smaller').onclick = () => { prefs.size = Math.max(15, (prefs.size || 19) - 1); save(); apply(); };
+  document.getElementById('bigger').onclick = () => { prefs.size = Math.min(26, (prefs.size || 19) + 1); save(); apply(); };
+  const toggle = open => drawer.classList.toggle('open', open);
+  document.getElementById('open').onclick = () => toggle(true);
+  document.getElementById('scrim').onclick = () => toggle(false);
+  document.getElementById('book').addEventListener('websidian:navigate', () => toggle(false));
+  addEventListener('keydown', e => { if (e.key === 'Escape') toggle(false); });
+  // Reading progress and a header that steps aside while you read
+  let lastY = 0;
+  addEventListener('scroll', () => {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    document.getElementById('progress').style.width = (max > 0 ? scrollY / max * 100 : 0) + '%';
+    document.body.classList.toggle('hide-chrome', scrollY > 200 && scrollY > lastY);
+    lastY = scrollY;
+  }, { passive: true });
+</script>
+</body>
+</html>

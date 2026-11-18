@@ -1,7 +1,7 @@
 ---
 title: Feature status
 tags: [websidian, reference, status]
-updated: 2026-09-23
+updated: 2026-11-18
 order: 1
 description: Done, partial, in progress, missing
 ---
@@ -23,6 +23,8 @@ description: Done, partial, in progress, missing
 | Navigation order (`order:`), folder notes, generated section pages | ✅ | [[Navigation and sections]] |
 | Arabic / English language switch, RTL pages | ✅ | Notes without `lang:` get their page direction from their letters (browser-checked on an untrusted site under the dashboard mount, 2026-09-16) |
 | Embed mode for iframes | ✅ | [[Embedding in your website]] |
+| **Embed kit**: the vault as the content of any web page — `<websidian-vault>` plus nav (tree, tabs, list), search, TOC, breadcrumbs, pager, backlinks, cards, fields, progress, single notes and sections; hash / query / path routing; `_embed/site.json`, `_embed/page` (+ HTML fragment); CORS per site | ✅ | Browser-tested 2026-11-18 in six host pages on another origin (docs, wiki, course, help centre, landing page, reader) plus `layout="full"`, on this vault, `demo/academy` and the demo vault: navigation, deep links with anchors, search and hotkeys, KaTeX, Mermaid (light and dark), code, Bases, Arabic RTL, Excalidraw (framed), progress, phone width — [[Embedding in your website#The embed kit (inline)]] |
+| Embed kit: progress shared across devices, server-side rendering helper | ⬜ | Progress lives in the reader's browser; SEO needs the HTML fragment by hand — [[Improvements backlog]] |
 | Agent panel for readers (`"agents": "readers"`, `<site>/_ask/`): Review only, for users signed in by the trusted proxy — used beside notes in the Hermes tab (Hermes first, Claude Code, Codex) | 🟡 | Browser-tested 2026-09-23 in a throw-away Hermes dashboard: real Claude Code and Hermes turns, a follow-up from the same conversation, on a read-only vault; server tests for the door. **Deployed to `hermes01` 2026-09-23** (all three agents found, Review only, OAuth only for Claude Code and Codex); a live answer there waits on sign-ins and quota — [[Known issues]], [[Hermes plugin#Asking an agent]] |
 | Shell mode: host palette (`websidian:palette`) and `&flow=1` (the page is as tall as its content and scrolls with the host) | ✅ | Browser-tested in the Hermes tab 2026-09-23: palette on notes, graph; flow on notes and the tree, links keep `flow=1`, heights follow the note — [[Embedding in your website#Inside another application shell mode]] |
 | Shell mode (`?shell=1`, `&theme=`, `&chrome=tree|none`) for a host application's own chrome | ✅ | Sidebar, search, backlinks and local graph kept; brand, print and theme dropped; the mode and the theme ride on every link. Browser-tested inside OpenClaw's Control UI, light and dark, 2026-09-21 — [[Embedding in your website#Inside another application shell mode]] |

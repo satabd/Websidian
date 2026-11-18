@@ -2,13 +2,21 @@
 title: Work log
 tags: [websidian, log]
 aliases: [Changelog]
-updated: 2026-09-24
+updated: 2026-11-18
 order: 5
 description: What changed each session, newest first
 ---
 # Work log
 
 Newest first. One entry per working session: what changed, what was learned, what is next.
+
+## 2026-11-18 — the embed kit: a vault as the content of any web page
+
+- **New: headless embedding.** `src/embed.js` adds `/<site>/_embed/site.json` (tree, home, brand, whitelisted frontmatter) and `/<site>/_embed/page?path=…` (rendered page, headings, breadcrumbs, prev/next, backlinks, translations, section list; `&format=html` for a server-side include), with CORS per site (`embed.origins`; off for `untrusted` unless set). `public/websidian-embed.js` + `.css` (no dependencies) define `<websidian-vault>` and twelve parts a host places in its own hero, toolbar, columns and footer — [[Embedding in your website#The embed kit (inline)]].
+- **Six scenarios** in `demo/embed/` (`npm run demo:embed`): product docs, team wiki, training course, help centre, landing-page snippets, handbook reader, plus a one-tag gallery. New rich sample vault `demo/academy` (Barista Academy: 3 modules, 9 lessons with quizzes, math, Mermaid flow and sequence diagrams, a Base, cover images).
+- **Learned in the browser:** cross-origin fonts need CORS, so `/_static/` and `/_vendor/` now answer `Access-Control-Allow-Origin: *` (KaTeX's fonts were blocked); an anchor scroll has to wait for Mermaid and images above it (a `ResizeObserver` keeps the heading in place for 2.5 s); `/_static/` is immutable for 7 days, so host pages need `?v=`; a single-column `1fr` grid lets a wide table push the page sideways (`minmax(0, 1fr)`); the Excalidraw viewer is too heavy for a host page and is framed instead.
+- **Tests:** `test/embed.test.js` (8). Full `npm test` 369 pass / 0 fail on the second run; the first runs hit start-up timeouts and port collisions between test files under load, not new code — each failing file passed alone — [[Known issues#Development]].
+- **Next:** server-side progress, an SSR adopt mode, hashed asset URLs, more parts (graph, tags, recent) — [[Improvements backlog]].
 
 ## 2026-10-18 — chat-aware links from the Hermes plugin
 

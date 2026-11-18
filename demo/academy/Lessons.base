@@ -1,0 +1,25 @@
+filters:
+  and:
+    - duration
+    - level
+    - file.name != "Welcome"
+properties:
+  file.name:
+    displayName: Lesson
+  duration:
+    displayName: Time
+  level:
+    displayName: Level
+  description:
+    displayName: What you learn
+views:
+  - type: table
+    name: All lessons
+    order:
+      - file.name
+      - duration
+      - level
+      - description
+    groupBy:
+      property: file.folder
+      direction: ASC

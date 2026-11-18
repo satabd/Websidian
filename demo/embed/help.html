@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help Center · Websidian</title>
+<link rel="stylesheet" href="http://127.0.0.1:8093/_static/websidian-embed.css?v=6">
+<script src="http://127.0.0.1:8093/_static/websidian-embed.js?v=6" defer></script>
+<script src="switcher.js"></script>
+<style>
+  :root { --ink: #0b1324; --soft: #5a6478; --line: #e6e9f0; --blue: #2563eb; --wsd-accent: var(--blue); --wsd-scroll-offset: 90px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #f7f8fb; }
+  .top { display: flex; align-items: center; gap: 16px; padding: 16px 32px; color: #fff; position: relative; z-index: 2; }
+  .top a { color: #dbe6ff; text-decoration: none; font-size: 14px; }
+  .top .logo { font-weight: 800; color: #fff; font-size: 18px; margin-inline-end: auto; }
+  .top .contact { background: #fff; color: var(--blue); padding: 7px 14px; border-radius: 999px; font-weight: 600; }
+
+  .hero { background: radial-gradient(800px 360px at 80% 0%, #7c3aed 0%, transparent 70%), linear-gradient(135deg, #1e3a8a, #2563eb); color: #fff; margin-top: -64px; padding: 110px 24px 90px; text-align: center; transition: padding .35s ease; }
+  .hero h1 { font-size: clamp(30px, 5vw, 48px); margin: 0 0 8px; letter-spacing: -.02em; transition: font-size .35s; }
+  .hero p { margin: 0 auto 26px; color: #dbe6ff; max-width: 560px; }
+  .hero websidian-search { max-width: 640px; margin: 0 auto; }
+  .hero .popular { margin-top: 18px; font-size: 14px; color: #c7d7ff; }
+  .hero .popular a { color: #fff; margin: 0 6px; text-decoration: underline; text-underline-offset: 3px; }
+  body.reading .hero { padding: 84px 24px 28px; }
+  body.reading .hero h1 { font-size: 22px; }
+  body.reading .hero p, body.reading .hero .popular { display: none; }
+
+  .wrap { max-width: 1100px; margin: -44px auto 0; padding: 0 24px 60px; position: relative; }
+  .cats { display: grid; gap: 24px; }
+  .cats h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: var(--soft); margin: 30px 0 4px; }
+  .cats websidian-cards { --wsd-card-bg: #fff; --wsd-card-min: 300px; }
+  .cats websidian-cards .wsd-card { box-shadow: 0 8px 30px rgba(15, 23, 42, .06); }
+  body.reading .cats { display: none; }
+  body:not(.reading) .article { display: none; }
+
+  .article { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; align-items: start; }
+  .paper { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: clamp(22px, 4vw, 44px); box-shadow: 0 10px 40px rgba(15, 23, 42, .06); }
+  .paper websidian-breadcrumbs { margin-bottom: 18px; }
+  .helpful { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--soft); }
+  .helpful button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  .helpful button:hover { border-color: var(--blue); color: var(--blue); }
+  .helpful .thanks { color: #16a34a; font-weight: 600; }
+  .side { position: sticky; top: 20px; display: grid; gap: 16px; }
+  .box { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+  .box.cta { background: linear-gradient(135deg, #eef2ff, #f5f3ff); }
+  .box.cta strong { display: block; margin-bottom: 4px; }
+  .box.cta a { display: inline-block; margin-top: 8px; background: var(--blue); color: #fff; padding: 7px 14px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 14px; }
+  .box websidian-nav { --wsd-muted: var(--soft); }
+  @media (max-width: 860px) { .article { grid-template-columns: 1fr; } .side { position: static; } .top nav { display: none; } }
+  footer { text-align: center; color: var(--soft); font-size: 14px; padding: 30px; }
+</style>
+</head>
+<body>
+<header class="top"><a class="logo" href="help.html">◆ Websidian Help</a><nav><a href="#">Status</a> · <a href="#">Community</a></nav><a class="contact" href="#">Contact support</a></header>
+<section class="hero">
+  <h1 id="greeting">How can we help?</h1>
+  <p>Answers from the team, written in Obsidian and published straight from the vault.</p>
+  <websidian-search for="help" variant="hero" placeholder="Search for answers…  e.g. “embed”, “password”, “graph”"></websidian-search>
+  <div class="popular">Popular: <a href="#/01%20Guide/Quick%20start">Quick start</a><a href="#/01%20Guide/Deploying">Deploying</a><a href="#/02%20Reference/Known%20issues">Known issues</a></div>
+</section>
+
+<div class="wrap">
+  <!-- Home view: the vault's sections as categories, then each section's articles -->
+  <div class="cats">
+    <websidian-cards for="help" show="folders"></websidian-cards>
+    <h2>Getting started</h2>
+    <websidian-cards for="help" folder="01 Guide/" show="notes" limit="6"></websidian-cards>
+    <h2>Reference</h2>
+    <websidian-cards for="help" folder="02 Reference/" show="notes"></websidian-cards>
+  </div>
+
+  <!-- Article view -->
+  <div class="article">
+    <article class="paper">
+      <websidian-breadcrumbs for="help" home-label="Help Center" separator="›"></websidian-breadcrumbs>
+      <websidian-vault id="help" src="http://127.0.0.1:8093/websidian/" hide-section set-title="{title} · Help Center"></websidian-vault>
+      <div class="helpful" id="helpful">Was this article helpful? <button data-v="yes">👍 Yes</button><button data-v="no">👎 No</button></div>
+    </article>
+    <aside class="side">
+      <div class="box"><websidian-toc for="help" heading="In this article"></websidian-toc></div>
+      <div class="box"><websidian-nav for="help" mode="list" heading="More in this section" id="sectionNav"></websidian-nav></div>
+      <div class="box"><websidian-backlinks for="help" heading="Related articles"></websidian-backlinks></div>
+      <div class="box cta"><strong>Still stuck?</strong>Our team answers within a day. <br><a href="#">Contact support</a></div>
+    </aside>
+  </div>
+</div>
+<footer>Demo help center · the articles are the Websidian docs vault</footer>
+<script>
+  const help = document.getElementById('help');
+  help.addEventListener('websidian:navigate', e => {
+    const page = e.detail.page;
+    const reading = e.detail.path !== '';
+    document.body.classList.toggle('reading', reading);
+    document.getElementById('greeting').textContent = reading ? 'Help Center' : 'How can we help?';
+    // "More in this section" lists the article's own folder
+    const crumbs = page.crumbs || [];
+    const folder = page.kind === 'section' ? page.path : (crumbs.length > 1 ? crumbs[crumbs.length - 1].path : '');
+    const nav = document.getElementById('sectionNav');
+    if (nav.getAttribute('root') !== folder) nav.setAttribute('root', folder);
+    const h = document.getElementById('helpful');
+    h.innerHTML = 'Was this article helpful? <button data-v="yes">👍 Yes</button><button data-v="no">👎 No</button>';
+    if (reading && !e.detail.initial) scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.getElementById('helpful').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    // A real site would send this to its analytics: { article: Websidian.get('help').path, vote: b.dataset.v }
+    e.currentTarget.innerHTML = '<span class="thanks">Thanks for the feedback!</span>';
+  });
+</script>
+</body>
+</html>

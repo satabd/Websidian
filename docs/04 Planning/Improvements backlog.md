@@ -2,7 +2,7 @@
 title: Improvements backlog
 tags: [websidian, planning]
 aliases: [Suggestions, Backlog]
-updated: 2026-10-18
+updated: 2026-11-18
 order: 3
 description: Suggestions ranked by value for effort
 ---
@@ -32,6 +32,11 @@ Suggestions ranked by value for effort. **P1** = next, **P2** = soon, **P3** = l
 | 14 | Mobile toolbar (bold, link, list, checkbox, undo) above the keyboard | Editing from a phone |
 | 14d | Stream the writing-help result into the editor instead of applying it at the end | A long rewrite currently looks like a pause ([[Writing help]]) |
 | 14e | Show the writing-help result as a diff with accept/reject, rather than replacing and relying on `Ctrl+Z` | Safer on a long selection |
+| 14f | **Embed kit: progress on the server** — an optional `_embed/progress` endpoint for signed-in readers, so a course follows the learner across devices | Training material is often started on a phone and finished on a desktop ([[Known issues]]) |
+| 14g | **Embed kit: a server-side include helper** — `<websidian-vault>` that adopts a pre-rendered `<article>` already in the page (from `format=html`) instead of fetching it | Search engines and first paint without a second request |
+| 14h | **Embed kit: versioned asset URLs** — print the kit's URL with a content hash (or serve `/_static/` without `immutable` for the kit) | Hosts forget `?v=`, and readers keep an old kit for a week |
+| 14i | **Embed kit: more parts** — `<websidian-graph>` (local graph), `<websidian-tags>` (tag cloud → filtered cards), `<websidian-recent>` (latest `updated:` notes as a changelog), and quiz scoring for `[!question]` callouts | Wikis and courses ask for these next |
+| 14j | **Tests: one port each** — give every server test file its own range, or listen on port 0 and read the port back | Full `npm test` can fail under load ([[Known issues]]) |
 | 14c | **Package the Hermes plugin for `hermes plugins install`** — a standalone plugin repository, or a root manifest that points at the nested one | Today the only routes are `deploy/install-local.sh` / `.ps1`, the container script, or copying a subfolder by hand ([[Hermes plugin]]) |
 
 ## P3 — later

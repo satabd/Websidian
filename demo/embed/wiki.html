@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engineering wiki · Acme intranet</title>
+<link rel="stylesheet" href="http://127.0.0.1:8093/_static/websidian-embed.css?v=6">
+<script src="http://127.0.0.1:8093/_static/websidian-embed.js?v=6" defer></script>
+<script src="switcher.js"></script>
+<style>
+  /* An intranet app: app rail, toolbar, three panes, dark by default with a light switch. */
+  :root[data-mode="dark"] { --bg: #0b1020; --panel: #111833; --panel2: #161f40; --ink: #e5e9f5; --soft: #8e9bc4; --line: #24305a; --accent: #5eead4; color-scheme: dark; }
+  :root[data-mode="light"] { --bg: #f4f6fb; --panel: #ffffff; --panel2: #f8fafc; --ink: #101828; --soft: #5b6785; --line: #e3e8f2; --accent: #0d9488; color-scheme: light; }
+  :root { --wsd-accent: var(--accent); --wsd-bg: var(--panel); --wsd-sticky-top: 70px; --wsd-scroll-offset: 80px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.6 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); display: grid; grid-template-columns: 64px 1fr; min-height: 100vh; }
+  .rail { background: #060a17; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 0; position: sticky; top: 0; height: 100vh; }
+  .rail a { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; color: #8e9bc4; text-decoration: none; font-size: 19px; }
+  .rail a.on { background: #1d2a55; color: #5eead4; }
+  .rail .me { margin-top: auto; width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #5eead4, #6366f1); }
+  .app { min-width: 0; }
+  .toolbar { position: sticky; top: 0; z-index: 20; height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 20px; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .toolbar .space { font-weight: 700; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .toolbar .space b { background: var(--accent); color: #042f2e; border-radius: 6px; padding: 1px 7px; font-size: 12px; }
+  .toolbar websidian-breadcrumbs { flex: 1; min-width: 0; }
+  .toolbar websidian-search { width: 300px; }
+  .tb-btn { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
+  .tb-btn:hover { border-color: var(--accent); }
+  .panes { display: grid; grid-template-columns: 270px minmax(0, 1fr) 280px; gap: 18px; padding: 18px; align-items: start; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  .pane-nav { position: sticky; top: 74px; max-height: calc(100vh - 92px); overflow: auto; padding: 14px 10px; }
+  .pane-main { padding: 34px clamp(20px, 4vw, 56px) 40px; --wsd-measure: 78ch; }
+  .pane-main .page-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 20px; color: var(--soft); font-size: 13px; }
+  .pane-main .page-head .pill { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+  .rail-right { position: sticky; top: 74px; display: grid; gap: 14px; max-height: calc(100vh - 92px); overflow: auto; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--soft); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px; }
+  .kv dt { color: var(--soft); } .kv dd { margin: 0; }
+  #recent { list-style: none; margin: 0; padding: 0; font-size: 13px; display: grid; gap: 4px; }
+  #recent a { color: var(--ink); text-decoration: none; } #recent a:hover { color: var(--accent); }
+  .toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #042f2e; padding: 8px 16px; border-radius: 999px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+  @media (max-width: 1200px) { .panes { grid-template-columns: 240px minmax(0, 1fr); } .rail-right { display: none; } }
+  @media (max-width: 820px) { body { grid-template-columns: minmax(0, 1fr); } .rail { display: none; } .panes { grid-template-columns: minmax(0, 1fr); } .pane-nav { position: static; max-height: 320px; } .toolbar websidian-breadcrumbs, .toolbar .space, #print, #copy { display: none; } .toolbar websidian-search { flex: 1; width: auto; } }
+</style>
+</head>
+<body>
+<nav class="rail" aria-label="Apps">
+  <a href="#" title="Home">⌂</a><a href="#" class="on" title="Wiki">❒</a><a href="#" title="Tickets">✓</a><a href="#" title="Chat">✉</a><a href="#" title="People">☺</a><span class="me"></span>
+</nav>
+<div class="app">
+  <div class="toolbar">
+    <span class="space"><b>ENG</b> Engineering wiki</span>
+    <websidian-breadcrumbs for="wiki" separator="›" home-label="Wiki"></websidian-breadcrumbs>
+    <websidian-search for="wiki" placeholder="Search the wiki  (Ctrl K)"></websidian-search>
+    <button class="tb-btn" id="copy" title="Copy a link to this page">🔗 Copy link</button>
+    <button class="tb-btn" id="print" title="Print this page">⎙</button>
+    <button class="tb-btn" id="mode" title="Light or dark">◐</button>
+  </div>
+  <div class="panes">
+    <aside class="pane pane-nav" data-wsd-scroll>
+      <websidian-nav for="wiki" counts open-depth="0"></websidian-nav>
+    </aside>
+    <main class="pane pane-main">
+      <div class="page-head">
+        <span class="pill">📄 <websidian-field for="wiki" name="folder"></websidian-field></span>
+        <span class="pill">⏱ <websidian-field for="wiki" name="minutes"></websidian-field></span>
+        <span class="pill">✎ <websidian-field for="wiki" name="modified"></websidian-field></span>
+      </div>
+      <websidian-vault id="wiki" src="http://127.0.0.1:8093/websidian/" set-title="{title} · Engineering wiki"></websidian-vault>
+      <websidian-pager for="wiki"></websidian-pager>
+    </main>
+    <aside class="rail-right">
+      <section class="card"><websidian-toc for="wiki" levels="2-3"></websidian-toc></section>
+      <section class="card"><h3>Page info</h3>
+        <dl class="kv"><dt>Tags</dt><dd><websidian-field for="wiki" name="tags" as="tags" fallback="—"></websidian-field></dd>
+        <dt>Words</dt><dd><websidian-field for="wiki" name="words"></websidian-field></dd>
+        <dt>Updated</dt><dd><websidian-field for="wiki" name="modified"></websidian-field></dd></dl></section>
+      <section class="card"><websidian-backlinks for="wiki"></websidian-backlinks></section>
+      <!-- Built by the host from the websidian:navigate event — the vault knows nothing about it -->
+      <section class="card"><h3>Recently viewed</h3><ul id="recent"></ul></section>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast">Link copied</div>
+<script>
+  const vault = document.getElementById('wiki');
+  const recentKey = 'acme-wiki-recent';
+  function drawRecent() {
+    let list = []; try { list = JSON.parse(localStorage.getItem(recentKey) || '[]'); } catch {}
+    document.getElementById('recent').innerHTML = list.map(r => `<li><a href="#/${r.path.split('/').map(encodeURIComponent).join('/')}">${r.title.replace(/[<&]/g, '')}</a></li>`).join('') || '<li style="opacity:.6">Nothing yet</li>';
+  }
+  vault.addEventListener('websidian:navigate', e => {
+    let list = []; try { list = JSON.parse(localStorage.getItem(recentKey) || '[]'); } catch {}
+    list = [{ path: e.detail.path, title: e.detail.title }, ...list.filter(r => r.path !== e.detail.path)].slice(0, 6);
+    try { localStorage.setItem(recentKey, JSON.stringify(list)); } catch {}
+    drawRecent();
+  });
+  drawRecent();
+  const toast = document.getElementById('toast');
+  document.getElementById('copy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); } catch {} toast.classList.add('on'); setTimeout(() => toast.classList.remove('on'), 1400); };
+  document.getElementById('print').onclick = () => print();
+  document.getElementById('mode').onclick = () => {
+    const root = document.documentElement; root.dataset.mode = root.dataset.mode === 'dark' ? 'light' : 'dark';
+    window.Websidian && Websidian.refresh();   // Mermaid and code colours follow the new theme
+  };
+</script>
+</body>
+</html>

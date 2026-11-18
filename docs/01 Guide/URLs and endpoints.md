@@ -1,7 +1,7 @@
 ---
 title: URLs and endpoints
 tags: [websidian, reference]
-updated: 2026-09-17
+updated: 2026-11-18
 order: 10
 description: Every page and JSON route
 ---
@@ -30,7 +30,10 @@ Examples use the site slug `notes`.
 ## JSON and operations
 | URL | Serves |
 |---|---|
-| `/notes/_search?q=…` | Search results |
+| `/notes/_search?q=…` | Search results (with the embed kit's CORS answer) |
+| `/notes/_embed/site.json` | The note tree, home, brand and each note's display frontmatter, for the embed kit — [[Embedding in your website#The embed kit (inline)]] |
+| `/notes/_embed/page?path=Guide/Install` | One rendered page with headings, breadcrumbs, previous/next, backlinks, translations and (for folders) the section list; `&format=html` gives an `<article>` fragment for a server-side include |
+| `/_static/websidian-embed.js`, `/_static/websidian-embed.css` | The embed kit; `/_static/` and `/_vendor/` answer any origin (`Access-Control-Allow-Origin: *`) |
 | `/notes/_graph.json?rel=&depth=&tags=1` | Graph data, including the declared `views` — [[Graph and Explore#The data behind them]] |
 | `/notes/_drawing/Drawings/Sketch.excalidraw.md` | A drawing's scene as JSON for the viewer (ETagged; 404 when the drawing is hidden or the site says `excalidraw: "image"`) |
 | `/_vendor/excalidraw/`, `/_vendor/react/`, `/_vendor/react-dom/` | The Excalidraw viewer and its fonts, from `node_modules` |

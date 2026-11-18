@@ -1,7 +1,7 @@
 ---
 title: Known issues
 tags: [websidian, reference, issues]
-updated: 2026-09-24
+updated: 2026-11-18
 order: 3
 description: Limits and gotchas, stated plainly
 ---
@@ -54,7 +54,17 @@ Details: [[Agents in the editor]].
 - **No thumbnail in search or the graph** for drawings: they are not notes, so they are not indexed.
 - **The editor's Live Preview shows a drawing as a chip**; the split view and reading view show the viewer.
 
+## Embed kit
+- **Content is drawn in the browser.** A search engine that does not run scripts sees an empty content area; print the `_embed/page?…&format=html` fragment on the server for pages that must be indexed — [[Embedding in your website#Server settings]].
+- **`/_static/` is cached for 7 days as immutable.** A host page that loads `websidian-embed.js` without `?v=…` keeps the old kit after an upgrade until the cache expires. Change the `?v=` when you update Websidian.
+- **One vault per page owns the URL.** Two `<websidian-vault>` elements with routing would fight over `#/…`; give all but one `routing="none"`.
+- **Progress is per browser** (`localStorage`): another device, a private window or cleared site data starts from zero.
+- **Drawings are framed.** The Excalidraw viewer needs React, so a drawing in an embedded note is a small iframe of the public site's viewer (`?embed=1`), not part of the host page.
+- **Raw HTML in notes reaches the host page**, minus `<script>`, `on…` attributes and `javascript:` links. Fine for your own vault; for agent-written folders the API is off unless you set `embed` (and they render without raw HTML anyway).
+- **`routing="path"` needs the host's server** to answer every URL under `route-base` with the same page.
+
 ## Development
+- **`npm test` can fail under load.** Every server test file starts its own Websidian on a random port and waits 10 s; with all files in parallel on a busy machine, a server can start late (*server did not start*), two files can pick the same port (`EADDRINUSE`; the ranges overlap), and the git-webhook test can look before its rescan. Each failing file passed alone on 2026-11-18, and a second full run was clean. Fix: non-overlapping ranges or port 0 — [[Improvements backlog]].
 - **Parallel Claude sessions share one working folder** and can overwrite each other's files. The project is in git now (<https://github.com/satabd/Websidian>), so there is an undo; a worktree per session is still recommended — [[Improvements backlog]].
 - **`git add -A` sweeps up the other session's work.** It happened on 2026-09-16: commit `9fc6734` carries a parallel session's Hermes installer without mentioning it. Stage explicitly, or use a worktree.
 - **Tests run outside a dot-folder can miss path bugs**: under `~/.hermes`, Express's `dotfiles` check looked at the whole absolute path and refused editor modules and attachments (fixed 2026-09-13, `test/dotpath.test.js`). The in-container tests ran from `/tmp` and did not catch it.

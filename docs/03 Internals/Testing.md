@@ -1,7 +1,7 @@
 ---
 title: Testing
 tags: [websidian, internals]
-updated: 2026-09-23
+updated: 2026-11-18
 order: 4
 description: Running and extending the suite
 ---
@@ -10,7 +10,7 @@ description: Running and extending the suite
 ```bash
 npm test
 ```
-Node's built-in test runner: 348 tests on 2026-09-23 with the agent panel (330 before it the same day, 323 on 2026-09-21, 221 on 2026-09-16, 156 on 2026-09-13, 123 on 2026-09-11).
+Node's built-in test runner: 370 tests on 2026-11-18 with the embed kit (`test/embed.test.js`: the `_embed` API, its CORS rules per site, the kit's files — on port range 24200–24799, which no other file uses), 361 on 2026-09-23 with the Open WebUI sync check (348 earlier that day with the agent panel, 330 before it, 323 on 2026-09-21, 221 on 2026-09-16, 156 on 2026-09-13, 123 on 2026-09-11).
 
 Hermes plugin: `cd integrations/hermes/websidian` then `python -m unittest discover` — 98 tests on 2026-09-16 (71 before the version stamps and the second skill) ([[Hermes plugin]]).
 
@@ -48,6 +48,9 @@ OpenClaw plugin: part of `npm test` (`integrations/openclaw/websidian/test/*.tes
 ## Manual checks in a browser
 Unit tests do not cover clicking and typing in widgets. Before calling an editor change done, check on a **copy of a real vault** (not only the demo), with real mouse and keyboard input:
 - [ ] long table with bold first column: click, type, `Tab`, `Esc`
+## The embed kit in a browser
+`npm run demo:embed` starts Websidian on 8093 and the six host pages on 8094 — a different origin, so CORS is exercised as on a real site. Bump the `?v=` on the kit's URLs in `demo/embed/*.html` after changing `public/websidian-embed.*`: `/_static/` is cached as immutable. Check each page at desktop and phone width (`document.documentElement.scrollWidth` must not exceed the window), a deep link with a `#heading`, search with `/` and Ctrl+K, and the console of a **fresh** browser profile (an old one may hold font responses cached before a CORS change) — [[Embedding in your website]].
+
 - [ ] Properties: change text, add and remove a tag
 - [ ] plain click on a link edits it; `Ctrl`+click follows
 - [ ] an Arabic note: lines run right to left

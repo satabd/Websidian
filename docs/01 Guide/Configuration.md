@@ -1,7 +1,7 @@
 ---
 title: Configuration
 tags: [websidian, guide, reference]
-updated: 2026-09-23
+updated: 2026-11-18
 order: 9
 description: Every key, with examples
 ---
@@ -44,6 +44,7 @@ names are in `.gitignore`: the real one holds passwords, tokens and webhook secr
 | `webhook` | `{ "secret", "command" }` enables the git webhook — see [[Deploying]] |
 | `edit` | Editor settings for this site (overrides the top-level one); `false` turns editing off |
 | `brand` | `name`, `logo`, `color`, `font`, `favicon`, `homeUrl`, `backLink`, `footer`, `headHtml`, `css` |
+| `embed` | The embed kit for this site (overrides the top-level one): `{ "origins": [...], "fields": [...] }`, or `false` to turn it off. Unset: any page may read a public site, none a site with `auth`; off on an `untrusted` site unless set — [[Embedding in your website#Server settings]] |
 
 ## Top level
 
@@ -64,6 +65,7 @@ names are in `.gitignore`: the real one holds passwords, tokens and webhook secr
 | `trustProxy` | `true` behind nginx/Caddy |
 | `proxyAuth` | Sign-in through a trusted reverse proxy — see [[#Behind a trusted proxy]] |
 | `log` | `"text"`, `"json"` or `false` |
+| `embed` | Default for every site's embed kit: `{ origins, fields }` or `false` — [[Embedding in your website#The embed kit (inline)]] |
 
 > [!tip] Always set `edit.secret`
 > Without it, sessions are signed with a random key and everyone is logged out on every restart.

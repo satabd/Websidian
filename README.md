@@ -336,6 +336,20 @@ Important controls include:
 - read-only vaults
 - draft and publish filtering
 - protected agent instruction files
+### The embed kit: your page, the vault's content
+
+For a website with its own design, the embed kit puts the vault *inside* the page, with no iframe. Your header, hero, toolbar, columns and footer stay yours; the content, navigation, search and table of contents come from the Markdown files:
+
+```html
+<link rel="stylesheet" href="https://docs.example.com/_static/websidian-embed.css?v=1">
+<script src="https://docs.example.com/_static/websidian-embed.js?v=1" defer></script>
+
+<websidian-vault id="kb" src="https://docs.example.com/handbook/"></websidian-vault>
+<websidian-nav for="kb"></websidian-nav>  <websidian-toc for="kb"></websidian-toc>  <websidian-search for="kb"></websidian-search>
+```
+
+`npm run demo:embed` shows six scenarios at <http://127.0.0.1:8094/>: product docs, a team wiki, a training course with progress, a help centre, a landing page made from note sections, and a handbook reader. See [Embedding in your website](docs/01%20Guide/Embedding%20in%20your%20website.md).
+
 - `untrusted` mode for agent-written content
 - strict path handling
 - rate limiting for search and login

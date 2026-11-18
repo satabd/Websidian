@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barista Academy · Brew & Co. careers</title>
+<link rel="stylesheet" href="http://127.0.0.1:8093/_static/websidian-embed.css?v=6">
+<script src="http://127.0.0.1:8093/_static/websidian-embed.js?v=6" defer></script>
+<script src="switcher.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --cream: #fbf6ef; --bean: #2b1a12; --roast: #b45309; --foam: #fffaf3; --soft: #7a6555; --line: #eadfce;
+          --wsd-accent: var(--roast); --wsd-sticky-top: 84px; --wsd-scroll-offset: 90px; --wsd-ring-hole: var(--bean); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.65 Inter, system-ui, sans-serif; color: var(--bean); background: var(--cream); }
+  .bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 18px; padding: 12px 28px; background: var(--bean); color: var(--foam); }
+  .bar .brand { font: 800 20px Fraunces, Georgia, serif; letter-spacing: -.01em; color: var(--foam); text-decoration: none; }
+  .bar .brand span { color: #f59e0b; }
+  .bar nav { display: flex; gap: 18px; font-size: 14px; } .bar nav a { color: #e7d7c4; text-decoration: none; }
+  .bar websidian-progress { margin-inline-start: auto; width: 220px; --wsd-muted: #e7d7c4; --wsd-line: #ffffff2e; --wsd-accent: #f59e0b; }
+
+  /* The hero takes the current lesson's cover image, title, description, time and level */
+  .hero { position: relative; min-height: 300px; display: flex; align-items: flex-end; color: #fff; background: var(--wsd-cover, linear-gradient(135deg, #3b1f12, #b45309)) center / cover no-repeat; }
+  .hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,10,5,.15) 0%, rgba(20,10,5,.82) 100%); }
+  .hero-inner { position: relative; width: 100%; max-width: 1240px; margin: 0 auto; padding: 40px 28px 34px; display: flex; align-items: flex-end; gap: 32px; }
+  .hero-text { flex: 1; min-width: 0; }
+  .hero .kicker { font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #fcd34d; }
+  .hero h1 { font: 800 clamp(32px, 4.6vw, 54px)/1.05 Fraunces, Georgia, serif; margin: 6px 0 10px; }
+  .hero p { margin: 0; max-width: 720px; font-size: 18px; color: #f5e9da; }
+  .hero .chips { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .hero .chip { background: #ffffff22; border: 1px solid #ffffff44; border-radius: 999px; padding: 3px 12px; font-size: 13px; backdrop-filter: blur(6px); }
+  .hero websidian-progress { color: #fff; text-align: center; --wsd-line: #ffffff33; --wsd-accent: #fbbf24; --wsd-muted: #f5e9da; --wsd-ring-size: 104px; }
+
+  .layout { max-width: 1240px; margin: 0 auto; padding: 32px 28px 60px; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 40px; align-items: start; }
+  .syllabus { position: sticky; top: var(--wsd-sticky-top); background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px 12px; max-height: calc(100vh - 110px); overflow: auto; box-shadow: 0 10px 30px rgba(43,26,18,.05); }
+  .syllabus h2 { font: 700 13px Inter, sans-serif; text-transform: uppercase; letter-spacing: .1em; color: var(--soft); margin: 0 10px 10px; }
+  .lesson { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: clamp(22px, 4vw, 52px); box-shadow: 0 16px 40px rgba(43,26,18,.06); --wsd-measure: 74ch; }
+  .lesson websidian-vault { --wsd-heading: var(--bean); }
+  .lesson .wsd-doc h1, .lesson .wsd-doc h2 { font-family: Fraunces, Georgia, serif; }
+  .done-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 34px; padding: 18px 20px; border-radius: 16px; background: var(--cream); border: 1px dashed var(--line); }
+  .done-row p { margin: 0; color: var(--soft); font-size: 14px; }
+  .modules { margin: 8px 0 30px; }
+  .modules h2 { font: 800 26px Fraunces, Georgia, serif; margin: 0 0 14px; }
+  .modules websidian-cards { --wsd-card-bg: #fff; --wsd-card-min: 230px; }
+  body:not(.at-home) .modules { display: none; }
+  body.at-home .done-row { display: none; }
+  footer { background: var(--bean); color: #d6c3ad; text-align: center; padding: 28px; font-size: 14px; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .syllabus { position: static; max-height: none; order: 2; } .bar .brand { white-space: nowrap; } .hero websidian-progress { display: none; } .bar nav { display: none; } .hero-inner { flex-direction: column; align-items: flex-start; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="academy.html">Brew <span>&</span> Co.</a>
+  <nav><a href="#">Our cafés</a><a href="#">Careers</a><a href="academy.html">Academy</a></nav>
+  <websidian-progress for="course" unit="lessons"></websidian-progress>
+</header>
+
+<section class="hero" data-wsd-cover>
+  <websidian-field for="course" name="cover" as="background" inherit></websidian-field>
+  <div class="hero-inner">
+    <div class="hero-text">
+      <div class="kicker"><websidian-field for="course" name="folder"></websidian-field></div>
+      <h1><websidian-field for="course" name="title"></websidian-field></h1>
+      <p><websidian-field for="course" name="description"></websidian-field></p>
+      <div class="chips">
+        <span class="chip">⏱ <websidian-field for="course" name="duration" fallback="self-paced"></websidian-field></span>
+        <span class="chip">◆ <websidian-field for="course" name="level" fallback="All levels"></websidian-field></span>
+      </div>
+    </div>
+    <websidian-progress for="course" mode="ring"></websidian-progress>
+  </div>
+</section>
+
+<div class="layout">
+  <aside class="syllabus" data-wsd-scroll>
+    <h2>Syllabus</h2>
+    <websidian-nav for="course" numbered open-depth="1"></websidian-nav>
+  </aside>
+  <main>
+    <!-- Shown on the course home only: the modules as cards with their progress -->
+    <section class="modules">
+      <h2>Modules</h2>
+      <websidian-cards for="course" show="folders"></websidian-cards>
+    </section>
+    <article class="lesson">
+      <websidian-vault id="course" src="http://127.0.0.1:8093/academy/" hide-title track-progress progress-key="barista-2026" set-title="{title} · Barista Academy"></websidian-vault>
+      <div class="done-row">
+        <p>Practised it on the machine with your shift lead?</p>
+        <websidian-complete for="course" advance label="Mark complete & continue" done-label="Completed"></websidian-complete>
+      </div>
+      <websidian-pager for="course" sequence="tree" labels="Previous lesson|Next lesson"></websidian-pager>
+    </article>
+  </main>
+</div>
+<footer>© 2026 Brew &amp; Co. (a demo brand) · Course content lives in an Obsidian vault and is published by Websidian.</footer>
+<script>
+  // The host decides what the course home looks like: module cards on the home page only.
+  document.getElementById('course').addEventListener('websidian:navigate', e => {
+    document.body.classList.toggle('at-home', e.detail.path === '');
+  });
+</script>
+</body>
+</html>
