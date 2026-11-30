@@ -90,7 +90,7 @@ function evaluate(ast, ctx) {
       if (name === 'file' || name.startsWith('file.')) {
         if (ast.name === 'file.inFolder') return ctx.note.folder === str(args[0]).replace(/\/$/, '') || ctx.note.folder.startsWith(str(args[0]).replace(/\/$/, '') + '/');
         if (ast.name === 'file.hasTag') return listOf(ctx.note.data.tags).map(t => String(t).replace(/^#/, '')).includes(str(args[0]).replace(/^#/, ''));
-        if (ast.name === 'file.hasLink') return (ctx.vault.metaCache.get(ctx.note.rel)?.links || []).some(t => ctx.vault.resolveNote(t, ctx.note.rel) === ctx.vault.resolveNote(str(args[0]), ''));
+        if (ast.name === 'file.hasLink') return (ctx.note.links || []).some(t => ctx.vault.resolveNote(t, ctx.note.rel) === ctx.vault.resolveNote(str(args[0]), ''));
       }
       if (method === 'contains') return Array.isArray(recv) ? recv.map(str).includes(str(args[0])) : str(recv).includes(str(args[0]));
       if (method === 'isEmpty') return !truthy(recv);
@@ -119,7 +119,7 @@ function resolveRef(name, ctx) {
     case 'file.mtime': return new Date(n.mtimeMs);
     case 'file.size': return n.size;
     case 'file.tags': return listOf(n.data.tags);
-    case 'file.links': return ctx.vault.metaCache.get(n.rel)?.links || [];
+    case 'file.links': return (n.links || []).filter(t => !ctx.vault.viewer || ctx.vault.resolve(t, n.rel));   // only what this reader may know of
   }
   if (name.startsWith('formula.')) return ctx.formula(name.slice(8));
   if (name.startsWith('note.')) return n.data[name.slice(5)];
@@ -169,9 +169,12 @@ function cellHtml(vault, note, col, ctx) {
 }
 
 // Render every table view of a .base as HTML (tabs if more than one).
-function renderBase(vault, text, { baseName = '' } = {}) {
-  let parsed;
-  try { parsed = parseBase(text); } catch (e) { return `<div class="callout callout-danger"><div class="callout-title"><span class="callout-icon"></span><span class="callout-title-inner">Base could not be read</span></div><div class="callout-content"><p>${escapeHtml(e.message)}</p></div></div>`; }
+function renderBase(vault, text, opts = {}) {
+  // Anything a base file can get wrong, in a filter, a column or a formula, is shown where the table would be.
+  try { return renderTables(vault, text, opts); } catch (e) { return `<div class="callout callout-danger"><div class="callout-title"><span class="callout-icon"></span><span class="callout-title-inner">Base could not be read</span></div><div class="callout-content"><p>${escapeHtml(e.message)}</p></div></div>`; }
+}
+function renderTables(vault, text, { baseName = '' }) {
+  const parsed = parseBase(text);
   const { formulas, baseFilter, views, properties } = parsed;
   if (!views.length) views.push({ name: 'Table', order: ['file.name'] });
   const notes = vault.visibleNotesSorted();
@@ -191,7 +194,8 @@ function renderBase(vault, text, { baseName = '' } = {}) {
     return rows;
   };
   const tabs = views.map((view, i) => {
-    const cols = listOf(view.order).length ? listOf(view.order) : ['file.name'];
+    const order = listOf(view.order).map(String);
+    const cols = order.length ? order : ['file.name'];
     const rows = rowsFor(view);
     const groupBy = view.groupBy && (typeof view.groupBy === 'string' ? view.groupBy : view.groupBy.property);
     const groups = new Map();

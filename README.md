@@ -324,18 +324,6 @@ That makes it possible to place a note, a documentation area or a complete knowl
 
 This is also how Websidian can sit naturally inside agent dashboards instead of feeling like a separate product.
 
-## Security and control
-
-Websidian can serve public documentation, private knowledge or agent-generated material, but those cases should not share the same trust assumptions.
-
-Important controls include:
-
-- per-site authentication
-- optional browser editing
-- editor IP/network allowlists
-- read-only vaults
-- draft and publish filtering
-- protected agent instruction files
 ### The embed kit: your page, the vault's content
 
 For a website with its own design, the embed kit puts the vault *inside* the page, with no iframe. Your header, hero, toolbar, columns and footer stay yours; the content, navigation, search and table of contents come from the Markdown files:
@@ -348,8 +336,26 @@ For a website with its own design, the embed kit puts the vault *inside* the pag
 <websidian-nav for="kb"></websidian-nav>  <websidian-toc for="kb"></websidian-toc>  <websidian-search for="kb"></websidian-search>
 ```
 
-`npm run demo:embed` shows six scenarios at <http://127.0.0.1:8094/>: product docs, a team wiki, a training course with progress, a help centre, a landing page made from note sections, and a handbook reader. See [Embedding in your website](docs/01%20Guide/Embedding%20in%20your%20website.md).
+`npm run demo:embed` shows eight scenarios at <http://127.0.0.1:8094/>: product docs, a team wiki, a training course with progress, a help centre, a landing page made from note sections, and a handbook reader. See [Embedding in your website](docs/01%20Guide/Embedding%20in%20your%20website.md).
 
+**Search engines:** set `embed.publicBase` to the host URL the vault lives under, use `routing="path"`, and add `integrations/ssr/websidian-ssr.cjs` to the host's Node server. Each guide's text, title, description, canonical link, `hreflang` and structured data then arrive in the first HTML, and the sitemap lists the host's URLs. The demo has it at <http://127.0.0.1:8094/guides/>.
+
+**Themes and other sites:** add `data-wsd-theme="host"` to the box around the content, and it follows your site's colours, links, borders and corners, including dark mode. You can also use a ready-made theme, your own, or a picker for visitors. Setup for Express, Fastify, Koa, Hono, React and others is in `docs/01 Guide/Fitting into any site.md`.
+
+**Page parts and page security:** fill parts of an existing page from a vault, for example a company profile made from one folder of notes and media. With `access` rules and `connect()` on your Node server, each visitor sees only what your own sign-in allows. See `docs/01 Guide/Page parts and page security.md`, and run `npm run demo:embed` then open <http://127.0.0.1:8094/companies/>.
+
+## Security and control
+
+Websidian can serve public documentation, private knowledge or agent-generated material, but those cases should not share the same trust assumptions.
+
+Important controls include:
+
+- per-site authentication
+- optional browser editing
+- editor IP/network allowlists
+- read-only vaults
+- draft and publish filtering
+- protected agent instruction files
 - `untrusted` mode for agent-written content
 - strict path handling
 - rate limiting for search and login

@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 
-const PORT = 23080 + Math.floor(Math.random() * 1000);
+const PORT = 34500 + Math.floor(Math.random() * 400);
 const url = p => `http://127.0.0.1:${PORT}${p}`;
 let dir, proc;
 

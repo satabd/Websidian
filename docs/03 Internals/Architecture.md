@@ -1,7 +1,7 @@
 ---
 title: Architecture
 tags: [websidian, internals]
-updated: 2026-09-23
+updated: 2026-11-29
 order: 1
 description: Request flow, caching, which file does what
 ---
@@ -12,7 +12,7 @@ One Node process, no database, no build step ([[Decisions]]).
 ```mermaid
 flowchart LR
   O[Obsidian / git / sync] -->|writes .md| V[(Vault folder)]
-  V -->|fs.watch + 60 s rescan| I[Vault index<br>links, backlinks, tags]
+  V -->|watchdog: changed files only<br>+ safety check| I[Vault index<br>links, backlinks, tags]
   I --> R[Renderer<br>markdown-it + Obsidian plugins]
   R --> C[(Cache<br>memory LRU + disk)]
   C --> P[Public pages, search, graph]
@@ -22,25 +22,59 @@ flowchart LR
 ## Request for a page
 1. `stat()` the `.md` → stamp = mtime + size.
 2. Browser's ETag matches → `304`, no body.
-3. Memory cache, then disk cache, keyed on stamp + vault file list + renderer version.
+3. Memory cache, then disk cache, keyed on stamp + renderer version. The saved page also lists what it asked the vault (such as where `[[X]]` leads) and the answers. After a change, those questions are asked again, and the page is used only if the answers are the same.
 4. Miss → render (2–15 ms), store, wrap in the layout.
 
-A page re-renders only when its file changes, a note it embeds changes, or notes are added/removed/renamed. At start every visible note is rendered in the background.
+A page is rendered again only when its file changes, a note it embeds changes, or the vault gives a different answer to something the page asked. Adding an unrelated note renders nothing again. At start, public notes are rendered in the background, up to `cache.maxEntries`. On sites with `access`, rendered pages stay in memory only.
+
+## Only what changed
+User decision, 2026-11-29 ([[Decisions]]). An edit takes these steps:
+
+1. **The watchdog** (`fs.watch`) reports a path. Changes are collected for 0.3 s, and later changes don't restart that timer.
+2. **`update(paths)`** checks only those paths, always reading the named files. If a note's frontmatter, links, tags and access are unchanged, only its date and size are updated. Every change goes through one queue.
+3. **`_apply()`** changes only that entry, its name, its folder and the folders above it, and the notes that link to a name that appeared or disappeared. This happens in one step that a request can't interrupt. The public view changes in the same step.
+4. **Views:** each signed-in view is a layer over the public view, holding only the extra files that reader can see. They are found by group.
+5. **Search** replaces only the changed notes, the next time someone searches. If there are more than 200 changes, it answers from the old index while the new one is updated. Access is checked for every result.
+
+A full comparison (`scan()`) runs only at start, as a safety check, after the git webhook or a purge, or when the system can't say what changed (including more than 1,000 paths at once). It compares dates and sizes, and reads only files that differ; a purge reads every file again. Safety checks run after 1, 2 and 4 minutes, then every 5 minutes. If one finds a change the watchdog missed, the wait goes back to 1 minute and the watcher is reopened. `/_stats` shows `work` for each site: `scans`, `checked`, `read` and `missed`.
+
+| Value | Changes when |
+|---|---|
+| `listHash` | A file is added, removed or renamed |
+| `linkHash` | Links between notes change |
+| `metaHash` | Titles, frontmatter, tags or links change, or either of the above |
+| `indexGen` | Something other pages can show changes. Use it for remembered results |
+| `contentGen` | Any file changes, including text only (used by search) |
+
+The three hashes don't depend on the order of changes and stay the same after a restart, so ETags still work.
+
+> [!warning] Rules for changes
+> - A view gets its own index from `makeView()`. A new value **remembered on the vault** must be reset there. A new value **in the index** must be handled in `_startIndex()` and `_apply()`, and in the comparison in `test/incremental.test.js`.
+> - Views work because **more groups can only show more, never less**. A rule that hides something from a group would break this.
+> - If a page uses a new kind of answer from the vault, record it in `listen()` (`src/render.js`). Otherwise, saved pages won't notice when it changes.
+> - Never save a page from a site with `access` to disk.
+> - Don't turn MiniSearch's automatic cleanup back on. It crashed when notes were added during the cleanup.
 
 ## Source files
 | File | Does |
 |---|---|
 | `src/server.js` | Routing, HTTP caching, search, warm-up |
-| `src/vault.js` | Index, wikilink resolution, tags, watching |
-| `src/render.js` | markdown-it and Obsidian syntax |
-| `src/layout.js` | Page shell: sidebar, breadcrumbs, TOC, chips |
-| `src/cache.js` | Memory + disk render cache |
+| `src/vault.js` | Reads the vault: the watchdog, update queue and safety check, wikilinks and tags |
+| `src/vaultindex.js` | The index, changed a piece at a time: names, links, backlinks, folders and fingerprints. Also the layers that views use |
+| `src/render.js` | markdown-it and Obsidian syntax. Records what each page asks the vault (`listen`, `sameAnswers`) |
+| `src/layout.js` | Page shell: sidebar (one part at a time above 500 notes, loaded through `_nav`), breadcrumbs, TOC, chips |
+| `src/cache.js` | Memory + disk render cache. Views of a site with `access` stay in memory |
 | `src/auth.js`, `src/ratelimit.js` | Site auth, rate limits |
-| `src/search.js` | MiniSearch index |
+| `src/access.js` | Per-reader access: rules, the reader a host vouches for, and the **views**. `needsOf` works out what a reader needs for each file when it is read. `publicView` is what everybody sees, and `viewFor` adds one reader's extra files on top. **Routes that show content use `siteFor(req)`, never `bySlug` directly.** See [[#Only what changed]] |
+| `src/htmlsafe.js` | Rewrites note HTML from a list of allowed tags before it reaches another site's page (`_embed/prerender`) |
+| `src/asyncsafe.js` | Sends errors from async route handlers to Express. Express 4 doesn't, and Node then exits. **Create every router with `asyncSafe(express.Router())`** |
+| `src/search.js` | MiniSearch index. Updates only changed notes, and checks access for every result |
 | `src/bases.js` | Obsidian Bases |
 | `src/sections.js` | Folder pages and generated section lists |
 | `src/graph.js` | Graph data |
-| `src/seo.js` | Sitemap, robots, OpenGraph |
+| `src/seo.js` | Sitemap, robots, OpenGraph, hreflang, JSON-LD; host-page canonical URLs when a site sets `embed.publicBase` |
+| `src/embed.js` | The embed kit's API: `_embed/site.json` (one level with `?tree=auto`), `_embed/folder`, `_embed/page`, `_embed/files`, `_embed/prerender` (server-side rendering for the host page). Answers can be compressed. CORS per site |
+| `integrations/ssr/websidian-ssr.cjs` | Runs on the **host's** server: fills page templates and parts, and `connect()` adds the gateway that passes on the reader's identity. Shares five functions with the kit (`fillTemplate`, `pickItems`, `filesHtml`…); a test fails if they differ — [[Page parts and page security]] |
 | `src/hooks.js` | Purge and git webhook |
 | `src/proxyauth.js` | Sign-in through a trusted reverse proxy (`proxyAuth`) |
 | `src/untrusted.js` | CSP, attachment allowlist for `untrusted` sites |

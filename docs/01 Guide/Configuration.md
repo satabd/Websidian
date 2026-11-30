@@ -1,7 +1,7 @@
 ---
 title: Configuration
 tags: [websidian, guide, reference]
-updated: 2026-11-18
+updated: 2026-11-29
 order: 9
 description: Every key, with examples
 ---
@@ -38,13 +38,15 @@ names are in `.gitignore`: the real one holds passwords, tokens and webhook secr
 | `sectionIndex` | `false` turns generated folder pages and the "In this section" list off — [[Navigation and sections]] |
 | `codeLinks` | Rewrites links that leave the vault to your repository |
 | `auth` | Protect viewing: `{ "users": {…} }` (browser login) and/or `{ "token": "…" }` (share links) |
+| `access` | Who may read which folders, for readers the embedding site vouches for: `{ "secret": "…", "allowFrom": […], "rules": [{ "path": "{company}/Private", "allow": ["company:{company}"] }] }`. A mistake here stops the server — [[Page parts and page security#Page security]] |
+| `rescanSeconds` | A fixed number of seconds between safety checks of all files. Normally you don't need it: the watchdog processes changes in about a second, and the safety check runs after 1, 2 and 4 minutes, then every 5 minutes. Use `60` for network drives, Docker mounts, or sites where you change `access:` in notes. If the system can't watch the folder, the check runs every minute — [[Architecture#Only what changed]] |
 | `snippets` | `.obsidian/snippets` CSS to include: `true` (the enabled ones; default), `"all"`, a list, or `false`. Default `false` on `untrusted` sites |
 | `untrusted` | `true` for folders you did not write yourself (AI agents): no raw HTML, only images/PDF/audio/video attachments, strict Content-Security-Policy and mermaid, snippets off — [[Agent memory and second brain]] |
 | `excalidraw` | `"image"` (or `false`) shows only the plugin's exported picture instead of the live viewer, and turns drawing pages off — [[Excalidraw drawings]]. Default: the viewer |
 | `webhook` | `{ "secret", "command" }` enables the git webhook — see [[Deploying]] |
 | `edit` | Editor settings for this site (overrides the top-level one); `false` turns editing off |
 | `brand` | `name`, `logo`, `color`, `font`, `favicon`, `homeUrl`, `backLink`, `footer`, `headHtml`, `css` |
-| `embed` | The embed kit for this site (overrides the top-level one): `{ "origins": [...], "fields": [...] }`, or `false` to turn it off. Unset: any page may read a public site, none a site with `auth`; off on an `untrusted` site unless set — [[Embedding in your website#Server settings]] |
+| `embed` | The embed kit for this site (overrides the top-level one): `{ "origins": [...], "fields": [...], "publicBase": "https://www.example.com/guides/", "files": true }`, or `false` to turn it off. `publicBase` (per site only) sends search engines to the host page: canonical links, sitemap and server-side rendering use it. Unset: any page may read a public site, none a site with `auth`; off on an `untrusted` site unless set — [[Embedding in your website#Server settings]] |
 
 ## Top level
 
@@ -58,7 +60,7 @@ names are in `.gitignore`: the real one holds passwords, tokens and webhook secr
 | `basePath` | Mount under a prefix, e.g. `/docs` |
 | `publicUrl` | Absolute URLs for sitemap / OpenGraph |
 | `adminToken` | Enables `POST /_purge` |
-| `cacheDir`, `diskCache`, `cache.maxEntries` | Render cache — see [[Architecture]] |
+| `cacheDir`, `diskCache`, `cache.maxEntries` | Render cache — see [[Architecture]]. `maxEntries` is how many rendered pages stay in memory (default 2,000). Sites with `access` don't save pages to disk, so raise it for a large one |
 | `warm` | Pre-render every note at start |
 | `agents` | `{ list: [{ id, backend, command, model, effort, modes, … }], skills, sessionScope, instructions, timeoutMs, stateFile }` — optional agent panel in the editor: Claude Code, Codex, Hermes Agent or OpenClaw, each configured on its own, one continuing session per note, the Obsidian skills (`npm run skills`), Review by default and Edit only where listed. An agent whose CLI does not answer `--version` is left out ([[Agents in the editor]]) |
 | `rateLimit.search`, `rateLimit.login`, `rateLimit.assist`, `rateLimit.agents` | Per minute per IP: searches; failed sign-ins (editor login and site `auth.users`); [[Writing help]] requests, default 20 — each one spawns a CLI process or spends API tokens; agent turns, default 10 |

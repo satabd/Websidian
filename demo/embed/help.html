@@ -5,8 +5,8 @@
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Help Center · Websidian</title>
-<link rel="stylesheet" href="http://127.0.0.1:8093/_static/websidian-embed.css?v=6">
-<script src="http://127.0.0.1:8093/_static/websidian-embed.js?v=6" defer></script>
+<link rel="stylesheet" href="http://127.0.0.1:8093/_static/websidian-embed.css?v=14">
+<script src="http://127.0.0.1:8093/_static/websidian-embed.js?v=14" defer></script>
 <script src="switcher.js"></script>
 <style>
   :root { --ink: #0b1324; --soft: #5a6478; --line: #e6e9f0; --blue: #2563eb; --wsd-accent: var(--blue); --wsd-scroll-offset: 90px; }
@@ -50,6 +50,8 @@
   .box websidian-nav { --wsd-muted: var(--soft); }
   @media (max-width: 860px) { .article { grid-template-columns: 1fr; } .side { position: static; } .top nav { display: none; } }
   footer { text-align: center; color: var(--soft); font-size: 14px; padding: 30px; }
+  /* A part with nothing to show hides itself; so does the box around it. */
+  .box:has(> websidian-toc[hidden]), .box:has(> websidian-backlinks[hidden]), .card:has(> websidian-toc[hidden]), .card:has(> websidian-backlinks[hidden]) { display: none; }
 </style>
 </head>
 <body>

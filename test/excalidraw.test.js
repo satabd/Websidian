@@ -160,7 +160,7 @@ test('render: embeds become viewer boxes with the export inside; plain image whe
 });
 
 // ---- over HTTP ----------------------------------------------------------------
-const PORT = 19080 + Math.floor(Math.random() * 1000);
+const PORT = 36000 + Math.floor(Math.random() * 400);
 let proc, tmp2;
 const url = p => `http://127.0.0.1:${PORT}${p}`;
 const get = (p, headers = {}) => fetch(url(p), { headers, redirect: 'manual' });

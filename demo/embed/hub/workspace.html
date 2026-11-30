@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>{{head}}<title>My workspace · Sample Hub</title><meta name="robots" content="noindex"></head>
+<body>{{top}}
+<main class="stack">
+  <websidian-vault id="me" src="/_vault/profiles/" headless home="{{company}}" route-base="/companies/"></websidian-vault>
+  <div><h1>Workspace: <websidian-field for="me" name="title"></websidian-field></h1><p class="lead">The site checks who may open this page. The parts below follow the same sign-in.</p></div>
+  <div class="two">
+    <section class="card"><h2>Private notes</h2>
+      <websidian-list for="me" folder="./Private/" empty="No private notes yet."><template><p><a href="{url}">{title}</a></p></template></websidian-list></section>
+    <section class="card"><h2>Private documents</h2>
+      <websidian-files for="me" folder="./Private/" show="documents" empty="No documents yet. Copy a PDF into your Private folder."></websidian-files></section>
+  </div>
+</main>
+</body></html>

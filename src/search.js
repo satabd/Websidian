@@ -1,48 +1,119 @@
 'use strict';
 // Full-text search per vault with MiniSearch: prefix + fuzzy matching, title
-// boosted, snippets with the matched terms highlighted. The index is rebuilt
-// lazily whenever the set of (note, stamp) pairs changes, i.e. after an edit.
+// boosted, snippets with the matched terms highlighted.
+//
+// There is one index per vault. After a change, only the notes that changed are read and replaced in it. Work
+// on it is shared: searches that come at the same time wait for the same job, and during a large update they
+// are answered from the index as it is. It pauses regularly, so other visitors are served meanwhile.
 
 const MiniSearch = require('minisearch');
 const { escapeHtml } = require('./render');
 
-class SearchIndex {
-  constructor() { this.byVault = new Map(); }
+const SMALL = 200;      // changes worth waiting for, instead of answering from the index as it is
+const SLICE = 15;       // ms of work before others get a turn
+const MAX_ANSWERS = 500;
+const pause = () => new Promise(r => setImmediate(r));
 
-  // docs: [{ rel, title, folder, text, stamp, lang }]
-  _build(vault, docs) {
-    const ms = new MiniSearch({
+class SearchIndex {
+  constructor() { this.byVault = new Map(); this.answers = new Map(); }
+
+  _create() {
+    return new MiniSearch({
       fields: ['title', 'text', 'aliases'],
-      storeFields: ['rel', 'title', 'folder', 'text', 'lang'],
+      storeFields: ['access', 'rel', 'title', 'folder', 'text', 'lang', 'aliases'],
       idField: 'rel',
+      // MiniSearch can mark notes as gone and clean up later, in the background. That cleaning fails when notes
+      // are added meanwhile, and then never runs again. So a note's words are taken out at once (see _remove).
+      autoVacuum: false,
       tokenize: s => s.toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter(t => t.length > 1),
       searchOptions: { boost: { title: 4, aliases: 3 }, prefix: true, fuzzy: term => (term.length > 4 ? 0.2 : false), combineWith: 'AND' },
     });
-    ms.addAll(docs);
-    return ms;
   }
 
-  async ensure(vault, getEntry) {
-    const notes = vault.visibleNotesSorted();
-    const version = vault.listHash + '|' + notes.map(n => `${n.rel}@${n.mtimeMs}-${n.size}`).join(';');
-    const cur = this.byVault.get(vault.slug);
-    if (cur && cur.version === version) return cur.ms;
-    const docs = [];
-    for (const n of notes) {
-      let e; try { e = await getEntry(vault, n.rel); } catch { continue; }
-      const aliases = Array.isArray(n.data.aliases) ? n.data.aliases.join(' ') : String(n.data.aliases || '');
-      docs.push({ rel: n.rel, title: n.title, folder: n.folder, text: e.text, aliases, lang: n.data.lang || '' });
+  // The index of a vault, up to date unless a large update is under way. `readText(vault, rel)` gives
+  // { text, access } for one note.
+  async ensure(vault, readText) {
+    let s = this.byVault.get(vault.slug);
+    if (!s) this.byVault.set(vault.slug, s = { ms: this._create(), has: new Map(), seen: -1, ready: false, job: null, docs: 0, builtAt: 0, version: 0, read: 0 });
+    if (s.ready && s.seen === vault.contentGen) return s.ms;
+    if (!s.job) {
+      const todo = this._difference(vault, s);
+      s.large = todo.length > SMALL;
+      s.job = this._bring(vault, s, todo, readText).finally(() => { s.job = null; });
+      s.job.catch(() => {});
     }
-    const ms = this._build(vault, docs);
-    this.byVault.set(vault.slug, { version, ms, builtAt: Date.now(), docs: docs.length });
-    return ms;
+    if (s.ready && s.large) return s.ms;
+    await s.job;
+    return s.ms;
   }
 
-  query(ms, q, { limit = 25 } = {}) {
-    const results = ms.search(q).slice(0, limit);
+  // Exactly the words that were put in, from the stored copy of the note.
+  _remove(ms, rel) { if (ms.has(rel)) ms.remove({ ...ms.getStoredFields(rel), rel }); }
+
+  // Which notes are new, changed or gone: compares one value per note, reads nothing.
+  _difference(vault, s) {
+    s.next = vault.contentGen;
+    const todo = [];
+    for (const n of vault.notes.values()) if (!n.hidden && s.has.get(n.rel) !== stampOf(n)) todo.push(n.rel);
+    for (const rel of s.has.keys()) { const n = vault.note(rel); if (!n || n.hidden) todo.push(rel); }
+    return todo;
+  }
+
+  async _bring(vault, s, todo, readText) {
+    const gen = s.next;
+    let since = Date.now();
+    for (let i = 0; i < todo.length; i += 16) {
+      const docs = await Promise.all(todo.slice(i, i + 16).map(async rel => {
+        const n = vault.note(rel);
+        if (!n || n.hidden) return { rel, gone: true };
+        const stamp = stampOf(n);
+        let e; try { e = await readText(vault, rel); } catch { return { rel, gone: true, stamp }; }   // unreadable: not found until it changes
+        s.read++;
+        const aliases = Array.isArray(n.data.aliases) ? n.data.aliases.join(' ') : String(n.data.aliases || '');
+        return { rel, stamp, doc: { access: e.access || null, rel, title: n.title, folder: n.folder, text: e.text, aliases, lang: n.data.lang || '' } };
+      }));
+      for (const { rel, gone, stamp, doc } of docs) {
+        this._remove(s.ms, rel);
+        if (doc) s.ms.add(doc);
+        if (stamp) s.has.set(rel, stamp); else if (gone) s.has.delete(rel);
+        if (Date.now() - since > SLICE) { await pause(); since = Date.now(); }
+      }
+      s.version++;
+    }
+    s.seen = gen; s.ready = true; s.docs = s.ms.documentCount; s.builtAt = Date.now();
+  }
+
+  // Throw the index of a site (or of all) away.
+  clear(slug) { for (const k of [...this.byVault.keys()]) if (!slug || k === slug) this.byVault.delete(k); this.answers.clear(); }
+
+  // `access` is what the indexed text itself asked for: it may be newer than the last update.
+  // `allow`: (rel, access) => boolean, for a reader who may see only part of the vault. The index covers the whole
+  // vault (a note's text never includes what it embeds), so filtering its hits is enough.
+  query(ms, q, { limit = 25, allow = null } = {}) {
+    const results = ms.search(q, allow ? { filter: r => allow(r.rel, r.access) } : undefined).slice(0, limit);
     return results.map(r => ({ rel: r.rel, title: r.title, folder: r.folder, lang: r.lang, score: Math.round(r.score * 100) / 100, terms: r.terms, snippet: snippet(r.text, r.terms) }));
   }
+
+  // A search for one view of a vault. The same question is answered from memory until something changes: in
+  // the index, or in what this reader may see.
+  find(ms, vault, q, { limit = 25 } = {}) {
+    const s = this.byVault.get(vault.slug), key = JSON.stringify([vault.cacheKey, q, limit]);
+    const now = `${s ? s.version : 0}|${s ? s.builtAt : 0}|${vault.listHash}|${vault.metaHash}`;
+    const hit = this.answers.get(key);
+    if (hit && hit.now === now) { this.answers.delete(key); this.answers.set(key, hit); return hit.hits; }
+    const allow = (rel, access) => {
+      const n = vault.note(rel);
+      return !!n && !n.hidden && (!vault.access || sameGroups(access, n.access) || vault.mayGroups(rel, access));
+    };
+    const hits = this.query(ms, q, { limit, allow });
+    this.answers.delete(key); this.answers.set(key, { now, hits });
+    while (this.answers.size > MAX_ANSWERS) this.answers.delete(this.answers.keys().next().value);
+    return hits;
+  }
 }
+
+const stampOf = n => `${n.mtimeMs}-${n.size}-${n.sig}`;
+const sameGroups = (a, b) => a === b || (!a && !b) || (!!a && !!b && a.length === b.length && a.every((g, i) => g === b[i]));
 
 // ~160 chars around the first matched term, terms wrapped in <mark>. HTML-escaped.
 function snippet(text, terms) {

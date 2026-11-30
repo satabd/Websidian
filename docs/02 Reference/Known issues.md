@@ -1,7 +1,7 @@
 ---
 title: Known issues
 tags: [websidian, reference, issues]
-updated: 2026-11-18
+updated: 2026-11-29
 order: 3
 description: Limits and gotchas, stated plainly
 ---
@@ -54,8 +54,72 @@ Details: [[Agents in the editor]].
 - **No thumbnail in search or the graph** for drawings: they are not notes, so they are not indexed.
 - **The editor's Live Preview shows a drawing as a chip**; the split view and reading view show the viewer.
 
+## Performance on large sites
+Measured on 2026-11-29 before and after the watchdog work ([[Work log]]): 10 notes and 5 files per company, one site with access rules, Windows on a Snapdragon X Elite laptop, with the load test on the same machine. These are single short runs, so treat them as a guide.
+
+| | 1,000 companies: before | now | 5,000 companies: before | now |
+|---|---|---|---|---|
+| Start-up | 6.4 s | 1.8 s | 33 s | 14.7 s |
+| Websidian memory at the end of the test | 1,351 MB | 292 MB | 3,549 MB | 859 MB |
+| Ordinary note, embed data (100 notes) | 590/s | 6,975/s | not run | 6,086/s |
+| Ordinary note, Websidian's own site (100 notes) | 80/s, 811 KB | 1,160/s, 53 KB | not run | 889/s |
+| The list the kit loads first | 1.3 MB | 374 KB (23 KB compressed) | 6.8 MB | 1.9 MB (114 KB compressed) |
+| First search | 19 s | 1.5 s | 103 s | 7.3 s |
+| First search after edits | 5 s | 0.03 s | not reliable | 0.14 s |
+| First page for a new company sign-in | 123 ms | 6 ms | 632 ms | 7 ms |
+| 300 companies signed in, taking turns | 11/s | 5,354/s | 2/s | 2,558/s |
+| Slowest page during 4 edits | 152 ms | 10 ms | 742 ms | 11 ms |
+| Through the host helper: 100 popular profiles | 2,356/s | 2,852/s | 752/s | 3,187/s |
+| Through the host helper: every company in turn | 213/s | 703/s | 52/s | 670/s |
+
+Timed on their own, outside the server:
+
+| | 1,000 companies | 5,000 companies |
+|---|---|---|
+| One changed note | 2.7 ms | 2.9 ms |
+| Edit one note and update search | 17 ms | 65 ms |
+| A **new** search for two words that are in every note (the worst case) | 2.5 ms, worst 6 ms | 19 ms, worst 43 ms |
+| Safety check when nothing changed | 0.75 s | 3.5 s |
+
+**One file added:** 1 file was checked, there were 0 full scans, and 0 pages were rendered again, with 1,000 or 1,500 pages already in memory. Opening the same pages with nothing added gave the same result.
+
+Limits that remain:
+- **New searches** use the main CPU core: about 110–130 different questions a second with 5,000 companies, and about 660 with 1,000. Much higher speeds in the test come from repeated questions. Websidian keeps up to 500 answers for each view until something changes.
+- **Start-up still reads every note once,** because the index isn't saved to disk. The first search after a start also reads every note. The first search's slowest delay for other visitors was 56–265 ms, measured before the public view was prepared at start-up.
+- **The safety check still looks at every file's date and size,** but reads only changed files. It mostly waits for the disk. With no visitors for 130 s, Websidian used 1.9 s of CPU time (1,000 companies) and 10.8 s (5,000). How much of that is the check wasn't measured.
+- **Memory keeps 2,000 rendered pages** by default. If visitors go through more pages than that, each one is rendered again. On a site with `access`, **public pages aren't saved to disk either**, so a page that later becomes private can't be left there. Raise `cache.maxEntries` if you have the memory ([[Configuration]]).
+- **The first-level list still grows** with the number of top-level folders: 114 KB compressed with 5,000. Grouping companies into folders (A–Z or by sector) keeps it small, but changes their addresses and any access rules that name the path.
+- **Some kit features load the whole list on a large site:** numbered menus, `sequence="tree"`, progress, `advance`, module progress on cards, and `order()` ([[Embedding in your website#Large sites]]).
+- **A bare note name with a dot, such as "Node.js",** can be taken for a file in the kit until the full list is loaded. Links inside notes aren't affected.
+- **The watchdog has been tested only on Windows, on a local disk.** Linux, Docker mounts and network drives haven't been tested. If it misses a change, the safety check finds it, but that can take up to 5 minutes. Set `rescanSeconds: 60` for such folders, and on sites where you change `access:` in notes.
+- **Not measured:** a database for comparison, Linux, network drives, real visitors, or a separate load-test machine. Photo speed varied between runs (658/s once, then 6,100–6,600/s in later runs). Probably the first test was reading 5,000 different photos from disk for the first time.
+- Websidian still runs mostly on one CPU core.
+
 ## Embed kit
-- **Content is drawn in the browser.** A search engine that does not run scripts sees an empty content area; print the `_embed/page?…&format=html` fragment on the server for pages that must be indexed — [[Embedding in your website#Server settings]].
+- **Themes:** `data-wsd-theme="host"` can't read a background image, and it doesn't look outside a shadow root. Mermaid diagrams are light or dark, but don't take your colours. A theme chosen in the picker appears once the script runs, so the first view can change colour. Framed drawings don't follow the theme.
+- **Sign-out in a single-page app needs `Websidian.reset()`.** Pages already seen stay in that tab's memory until then, or until a reload.
+- **A server that removes trailing slashes** and the helper, which adds them to folders, redirect forever. Turn the removal off for these paths.
+- **Search order on a site with access rules** still depends a little on hidden notes. Scores aren't sent, but a full fix needs a separate search index for each group set.
+- **The kit can't see another router's `pushState`,** and other routers can't see the kit's. Call `Websidian.get(id).go(path)`.
+- **Trusted Types** (`require-trusted-types-for 'script'`) aren't supported. If the page already uses Mermaid, the kit changes its settings.
+- **Without a `secret`, all of a host's visitors share one search limit.** Visitors see "Search is busy".
+- **Signing in to Websidian itself from another site:** the cookie is `SameSite=Lax`, so browsers don't send it to a different site, and a refusal has no CORS headers. Use the gateway.
+- **On a site with access rules,** a note with frontmatter that can't be read is hidden. So is a note that starts with a `---` line and has another one later, with text between them.
+- **An embed inside itself, or past 200 embeds or 3 MB in one page,** becomes a link.
+- **Access rules live in the config file.** A new rule needs a restart. Copying in a folder that a rule already covers doesn't.
+- **A restriction can take a moment to apply everywhere.** A note's text is checked each time it is read from disk. Its title, listings and attachments change when the watchdog processes the file, usually within a second. **If the watchdog misses the change, this can take up to 5 minutes**, when the next safety check runs (1 minute if the system can't watch the folder). Set `rescanSeconds` to shorten that. The host helper can show an answer it already has for up to 15 s, and for longer while Websidian is unreachable. Text on a visitor's screen stays until they reload.
+- **`access:` in frontmatter protects the note, not its attachments.** Put private files in a folder covered by a rule.
+- **A link to a restricted note keeps its text.** The link becomes plain text, so its wording stays visible. Don't put secrets in the link text.
+- **Search covers the whole vault, then drops what the reader may not see.** Restricted text isn't returned, but it can slightly affect the order of results. The search index is kept in memory and isn't saved to disk. Versions before 2026-11-29 could save restricted notes there, so **empty `cacheDir` once after updating** a site that uses `access`.
+- **Signed-in visits need a Node server on the host.** Other stacks would have to write their own gateway. `connect()` doesn't pass on drawings (Excalidraw), so they don't show there.
+- **`data-wsd-if` can't wrap another element of the same type** in a list template.
+- **Server-rendered notes leave out frames, SVG and other raw HTML** that isn't on the allowed list. The kit shows what it allows once it runs. Mermaid shows as text until then.
+- **The kit still allows ordinary raw HTML** such as frames and forms from a trusted vault. Use `untrusted: true` when other people write the notes.
+- **Without server-side rendering, content is drawn in the browser.** A search engine that does not run scripts sees an empty content area. Set `embed.publicBase` and render on the host's server — [[Embedding in your website#Search engines (server-side rendering)]].
+- **Server-side rendering needs a server on the host.** The helper is for Node; other stacks call `_embed/prerender` themselves. A purely static host (plain HTML files on a CDN) can't render per URL.
+- **Before the script runs, kit text in links takes the host's link colour.** The script is what reads the host's text colour (`--wsd-ink`), so server-rendered card titles show in the link colour until it loads. Set `--wsd-fg` on the host to avoid it.
+- **Server-side rendering fills breadcrumbs, TOC, backlinks, the default pager, `follow` cards and text fields** — not the navigation tree or tabs, search, progress, `sequence="tree"` pagers or computed fields (`minutes`, `words`, `modified`). Those appear when the script runs; the sitemap covers discovery.
+- **The rendered article is replaced once the script runs.** It is the same content, but images and diagrams are redrawn.
 - **`/_static/` is cached for 7 days as immutable.** A host page that loads `websidian-embed.js` without `?v=…` keeps the old kit after an upgrade until the cache expires. Change the `?v=` when you update Websidian.
 - **One vault per page owns the URL.** Two `<websidian-vault>` elements with routing would fight over `#/…`; give all but one `routing="none"`.
 - **Progress is per browser** (`localStorage`): another device, a private window or cleared site data starts from zero.
@@ -64,7 +128,7 @@ Details: [[Agents in the editor]].
 - **`routing="path"` needs the host's server** to answer every URL under `route-base` with the same page.
 
 ## Development
-- **`npm test` can fail under load.** Every server test file starts its own Websidian on a random port and waits 10 s; with all files in parallel on a busy machine, a server can start late (*server did not start*), two files can pick the same port (`EADDRINUSE`; the ranges overlap), and the git-webhook test can look before its rescan. Each failing file passed alone on 2026-11-18, and a second full run was clean. Fix: non-overlapping ranges or port 0 — [[Improvements backlog]].
+- **In some full test runs, one test file's process stops (cause unknown).** It stops after about a second, before any test starts, and prints only `'test failed'`. This happened in 5 full runs on 2026-11-29: `robust`, `naming`, `direction`, `embed`, and the OpenClaw plugin's `memory` test. In the last batch, it happened in 2 of 13 runs. The one exit code recorded is `3221226505` (`0xC0000409`): native code stopped the process, so it wasn't a failed check or a JavaScript error. No Windows crash record was found. `naming` and `memory` load none of the code changed that day into their own process. Run separately, the first three files passed 36 of 36 times. 12,150 empty test files on the same Node (25.1.0, Windows ARM64) had no stops, so **it isn't proven to be a Node fault, or that it can't happen to a running server**. Run Websidian under something that restarts it. Next step: [[Improvements backlog]], 14ab. The earlier port clashes are fixed: every test file that starts a server has its own ports.
 - **Parallel Claude sessions share one working folder** and can overwrite each other's files. The project is in git now (<https://github.com/satabd/Websidian>), so there is an undo; a worktree per session is still recommended — [[Improvements backlog]].
 - **`git add -A` sweeps up the other session's work.** It happened on 2026-09-16: commit `9fc6734` carries a parallel session's Hermes installer without mentioning it. Stage explicitly, or use a worktree.
 - **Tests run outside a dot-folder can miss path bugs**: under `~/.hermes`, Express's `dotfiles` check looked at the whole absolute path and refused editor modules and attachments (fixed 2026-09-13, `test/dotpath.test.js`). The in-container tests ran from `/tmp` and did not catch it.

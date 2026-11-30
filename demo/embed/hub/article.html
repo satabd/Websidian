@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>{{head}}<title>Companies · Sample Hub</title></head>
+<body>{{top}}
+<main class="stack">
+  <a href="{{companyUrl}}">← Back</a>
+  <article class="card">
+    <websidian-vault id="page" src="/_vault/profiles/" routing="path" route-base="/companies/" set-title="{title} · Sample Hub" hide-section></websidian-vault>
+  </article>
+</main>
+<script>
+  // Company profiles have their own layout: open them as a full page.
+  document.getElementById('page').addEventListener('click', e => {
+    const a = e.target.closest('a[data-wsd-path]');
+    if (a && /^([^/]+\/)?$/.test(a.getAttribute('data-wsd-path'))) { e.preventDefault(); e.stopPropagation(); location.href = a.href; }
+  }, true);
+</script>
+</body></html>

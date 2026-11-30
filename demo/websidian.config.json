@@ -47,6 +47,76 @@
         "name": "Barista Academy",
         "color": "#b45309"
       }
+    },
+    {
+      "slug": "rumaila",
+      "title": "RumailaHub Guides (sample)",
+      "root": "rumaila",
+      "home": "Guides",
+      "folderNames": {
+        "01 Oil fields": "Oil fields",
+        "02 Careers": "Careers",
+        "03 Doing business": "Doing business",
+        "04 Health & safety": "Health & safety"
+      },
+      "brand": {
+        "name": "RumailaHub Guides",
+        "color": "#1d4ed8"
+      },
+      "embed": {
+        "fields": [
+          "checked"
+        ],
+        "publicBase": "http://127.0.0.1:8094/guides/"
+      }
+    },
+    {
+      "slug": "profiles",
+      "title": "Company profiles (sample)",
+      "root": "companies",
+      "home": "Companies",
+      "untrusted": true,
+      "brand": {
+        "name": "Sample Hub",
+        "color": "#1d4ed8"
+      },
+      "access": {
+        "secret": "demo-only-viewer-secret-not-for-real-use",
+        "rules": [
+          {
+            "path": "{company}/Members",
+            "allow": [
+              "signed-in"
+            ]
+          },
+          {
+            "path": "{company}/Private",
+            "allow": [
+              "company:{company}",
+              "staff"
+            ]
+          }
+        ]
+      },
+      "embed": {
+        "files": true,
+        "fields": [
+          "name_ar",
+          "sector",
+          "logo",
+          "founded",
+          "address",
+          "phone",
+          "email",
+          "website",
+          "certifications",
+          "year",
+          "client",
+          "capacity",
+          "valid"
+        ],
+        "publicBase": "http://127.0.0.1:8094/companies/"
+      }
     }
   ],
   "edit": {

@@ -81,7 +81,7 @@ for (const untrusted of [false, true]) {
 }
 
 // ---- the page, over HTTP, as the Hermes dashboard tab gets it -----------------------------------
-const PORT = 19100 + Math.floor(Math.random() * 400);
+const PORT = 34000 + Math.floor(Math.random() * 400);
 let proc, cfgDir;
 const get = p => fetch(`http://127.0.0.1:${PORT}${p}`);
 const htmlTag = async p => { const t = await (await get(p)).text(); return /<html[^>]*>/.exec(t)[0]; };

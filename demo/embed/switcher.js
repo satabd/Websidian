@@ -2,7 +2,7 @@
 (function () {
   var pages = [
     ['index.html', 'All scenarios'], ['docs.html', '1 · Product docs'], ['wiki.html', '2 · Team wiki'],
-    ['academy.html', '3 · Training course'], ['help.html', '4 · Help center'], ['landing.html', '5 · Landing page snippets'], ['reader.html', '6 · Handbook reader'],
+    ['academy.html', '3 · Training course'], ['help.html', '4 · Help center'], ['landing.html', '5 · Landing page snippets'], ['reader.html', '6 · Handbook reader'], ['rumailahub.html', 'RumailaHub mockup'], ['/companies/', 'Company profiles, with sign-in'], ['themes.html', 'Themes'],
   ];
   var here = location.pathname.split('/').pop() || 'index.html';
   var box = document.createElement('div');

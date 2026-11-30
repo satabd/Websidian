@@ -1,0 +1,63 @@
+/* The sample site's own look (measured from rumailahub.com for the earlier mockup: Inter, #101828 on #F0F5FA, amber #FFAD00). */
+:root { --ink: #101828; --soft: #475467; --line: #e4e7ec; --page: #f0f5fa; --amber: #ffad00; --blue: #1d4ed8;
+  --wsd-accent: var(--blue); --wsd-fg: var(--ink); --wsd-line: var(--line); --wsd-radius: 10px; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 Inter, "Noto Sans Arabic", system-ui, sans-serif; color: var(--ink); background: var(--page); }
+a { color: var(--blue); }
+h1, h2, h3 { line-height: 1.25; margin: 0; }
+.mock { background: #101828; color: #fcd34d; font-size: 13px; padding: 7px 16px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: center; }
+.mock a { color: #fff; padding: 2px 9px; border: 1px solid #475467; border-radius: 99px; text-decoration: none; }
+.mock a.on { background: var(--amber); border-color: var(--amber); color: #101828; font-weight: 600; }
+header { background: #fff; border-bottom: 1px solid var(--line); }
+header .in { max-width: 1160px; margin: 0 auto; padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 10px 26px; align-items: center; }
+.logo { font-weight: 800; color: var(--ink); text-decoration: none; letter-spacing: .02em; font-size: 20px; }
+.logo span { background: var(--amber); padding: 1px 7px; border-radius: 4px; }
+header nav { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+header nav a { color: var(--ink); text-decoration: none; font-weight: 500; }
+header nav a.on { color: var(--blue); box-shadow: 0 3px 0 var(--blue); }
+.who { margin-inline-start: auto; font-size: 14px; color: var(--soft); }
+main { max-width: 1160px; margin: 0 auto; padding: 26px 20px 60px; }
+.lead { color: var(--soft); margin: 6px 0 22px; max-width: 68ch; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+.card > h2 { font-size: 19px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+.stack { display: grid; gap: 18px; min-width: 0; }
+.chip, .wsd-chip { display: inline-block; background: #f2f4f7; border: 1px solid var(--line); border-radius: 99px; padding: 2px 11px; font-size: 13px; margin: 0 6px 6px 0; opacity: 1; }
+.btn { display: inline-block; background: var(--amber); color: var(--ink); font-weight: 600; border-radius: 8px; padding: 8px 16px; text-decoration: none; }
+.lock { font-size: 12px; font-weight: 600; color: #067647; background: #ecfdf3; border-radius: 99px; padding: 2px 9px; margin-inline-start: 8px; white-space: nowrap; }
+
+/* A card whose only part has nothing for this visitor disappears, title and all. */
+.card:has(> .fill[hidden]) { display: none; }
+
+.dir .wsd-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); gap: 16px; }
+.co { display: flex; flex-direction: column; gap: 10px; height: 100%; }
+.co-top { display: flex; gap: 14px; align-items: center; }
+.co img { width: 54px; height: 54px; border-radius: 10px; }
+.co a { color: var(--ink); text-decoration: none; }
+.co p { margin: 0; color: var(--soft); font-size: 15px; }
+
+.prof { display: flex; flex-wrap: wrap; gap: 22px; align-items: center; }
+.prof websidian-field[name="logo"] img { width: 96px; height: 96px; border-radius: 14px; display: block; }
+.prof > div { flex: 1 1 300px; min-width: 0; }
+.prof h1 { font-size: 27px; }
+.prof p { margin: 4px 0 10px; color: var(--soft); }
+.prof .ar { color: var(--soft); font-size: 18px; display: block; width: fit-content; }
+.card .wsd-doc h2 { font-size: 17px; border: 0; padding: 0; margin: 20px 0 4px; }
+.card .wsd-doc > :first-child { margin-top: 0; } .card .wsd-doc > :last-child { margin-bottom: 0; }
+
+.job { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 4px 12px; padding: 13px 0; border-top: 1px solid var(--line); }
+.job:first-child { border-top: 0; padding-top: 0; }
+.job b { color: var(--soft); font-size: 17px; }
+.job h3 { font-size: 16px; } .job h3 a { color: var(--ink); text-decoration: none; }
+.job p { margin: 2px 0 0; font-size: 14px; color: var(--soft); }
+.fleet .wsd-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); gap: 12px; }
+.unit { border: 1px solid var(--line); border-radius: 10px; padding: 13px; font-size: 14px; }
+.unit strong { display: block; font-size: 15px; }
+.unit span { color: var(--soft); display: block; }
+.unit .ok { color: #067647; }
+dl { margin: 0; display: grid; gap: 10px; }
+dl div:has(websidian-field[data-empty]) { display: none; }
+dt { font-size: 13px; color: var(--soft); } dd { margin: 0; overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.small { font-size: 14px; color: var(--soft); }
+@media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); } .who { margin-inline-start: 0; } .card { padding: 17px; } }

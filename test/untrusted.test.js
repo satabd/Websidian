@@ -10,7 +10,7 @@ const { spawn } = require('child_process');
 const { makeVault, FIXTURE } = require('./helpers');
 const { isServableAttachment, withNonce } = require('../src/untrusted');
 
-const PORT = 21080 + Math.floor(Math.random() * 1000);
+const PORT = 39500 + Math.floor(Math.random() * 400);
 let tmp, proc;
 const url = p => `http://127.0.0.1:${PORT}${p}`;
 const get = (p, headers = {}) => fetch(url(p), { headers, redirect: 'manual' });

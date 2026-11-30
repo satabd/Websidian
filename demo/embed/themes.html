@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-look="light">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Themes · Websidian embed kit</title>
+<link rel="stylesheet" href="http://127.0.0.1:8093/_static/websidian-embed.css?v=14">
+<script src="http://127.0.0.1:8093/_static/websidian-embed.js?v=14" defer></script>
+<script src="switcher.js"></script>
+<style>
+  /* The host site's own design, in three looks. Nothing here mentions Websidian. */
+  html[data-look="light"] { --bg: #f5f8ff; --panel: #ffffff; --ink: #0f172a; --link: #1d4ed8; --border: #d6e0f5; --radius: 14px; --font: system-ui, sans-serif; }
+  html[data-look="dark"]  { --bg: oklch(0.17 0.03 265); --panel: oklch(0.22 0.035 265); --ink: oklch(0.96 0.01 265); --link: oklch(0.8 0.13 200); --border: oklch(0.36 0.04 265); --radius: 6px; --font: system-ui, sans-serif; }
+  html[data-look="warm"]  { --bg: #fdf3e7; --panel: #fffaf3; --ink: #3b2314; --link: #b03a12; --border: #ecd3b6; --radius: 0px; --font: Georgia, serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 17px/1.6 var(--font); background: var(--bg); color: var(--ink); }
+  a { color: var(--link); }
+  header { border-bottom: 1px solid var(--border); background: var(--panel); }
+  header div, main { max-width: 1120px; margin: 0 auto; padding: 18px 20px; }
+  header div { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  header b { font-size: 20px; margin-inline-end: auto; }
+  button { font: inherit; padding: 6px 14px; cursor: pointer; color: var(--ink); background: none; border: 1px solid var(--border); border-radius: var(--radius); }
+  button[aria-pressed="true"] { background: var(--link); color: var(--panel); border-color: var(--link); }
+  main > p { margin: 10px 0 18px; max-width: 70ch; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 14px; }
+  .reader { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: clamp(16px, 3vw, 30px); display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 30px; align-items: start; }
+  .doc { display: grid; gap: 14px; min-width: 0; }
+  /* A theme of the site's own, by name. */
+  [data-wsd-theme="brand"] { --wsd-bg: #10302b; --wsd-fg: #eefaf3; --wsd-accent: #ffcf5c; --wsd-muted: #b5d3c8; --wsd-line: #2c5a50; --wsd-surface: #173d36; --wsd-code-bg: #173d36; --wsd-on-accent: #10302b; color-scheme: dark; }
+  @media (max-width: 760px) { .reader { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<header><div><b>Sample site</b>
+  <span>The site's own look:</span>
+  <button data-set="light" aria-pressed="true">Blue</button><button data-set="dark" aria-pressed="false">Dark</button><button data-set="warm" aria-pressed="false">Warm</button>
+</div></header>
+<main>
+  <h1>Themes</h1>
+  <p>The buttons above change the <strong>site</strong>. With <em>Match site</em>, the reader below follows it: colours, links, borders and corners. Choose another theme to change only the reader. Your choice is remembered in this browser.</p>
+  <div class="bar"><websidian-theme for="reader" themes="host,light,dark,paper,nord,night,brand" labels="Match site|Light|Dark|Paper|Nord|Night|Our brand" label="Reader theme"></websidian-theme></div>
+  <div class="reader" id="reader" data-wsd-theme="host">
+    <websidian-nav for="kb"></websidian-nav>
+    <div class="doc">
+      <websidian-search for="kb" placeholder="Search the guides"></websidian-search>
+      <websidian-vault id="kb" src="http://127.0.0.1:8093/rumaila/" home="03 Doing business/Supplier prequalification" hide-section></websidian-vault>
+      <websidian-pager for="kb"></websidian-pager>
+    </div>
+  </div>
+</main>
+<script>
+  // The site's own theme switch: one attribute on <html>. The kit notices it by itself.
+  document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => {
+    document.documentElement.dataset.look = b.dataset.set;
+    document.querySelectorAll('[data-set]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  });
+</script>
+</body>
+</html>

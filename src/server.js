@@ -13,8 +13,8 @@ const fs = require('fs');
 const fsp = require('fs/promises');
 const express = require('express');
 const { Vault } = require('./vault');
-const { Renderer, RENDER_VERSION, escapeHtml } = require('./render');
-const { page, sitesIndex, graphDocument, exploreDocument, LAYOUT_VERSION } = require('./layout');
+const { Renderer, RENDER_VERSION, escapeHtml, sameAnswers } = require('./render');
+const { menuPart, modeQuery, page, sitesIndex, graphDocument, exploreDocument, LAYOUT_VERSION } = require('./layout');
 const { buildGraph, viewsHash } = require('./graph');
 const { RenderCache } = require('./cache');
 const { enforce } = require('./auth');
@@ -32,6 +32,8 @@ const { isServableAttachment, SVG_CSP, makeNonce, pageCsp } = require('./untrust
 const { resolveAssist } = require('./assist');
 const { resolveAgents } = require('./agents');
 const { loadDrawing, viewerHtml } = require('./excalidraw');
+const { viewerOf, viewFor, publicView } = require('./access');
+const { asyncSafe } = require('./asyncsafe');
 
 // ---- configuration --------------------------------------------------------
 // Websidian (formerly md2html): both env var and config file names are accepted.
@@ -64,8 +66,13 @@ function log(event, fields = {}) {
 
 const renderer = new Renderer();
 const cache = new RenderCache({ dir: cacheDir, enabled: config.diskCache !== false, maxEntries: (config.cache && config.cache.maxEntries) || 2000 });
-const vaults = config.sites.map(s => new Vault({ basePath: BASE, ...s, root: path.resolve(path.dirname(configPath), String(s.root || '.')) }));
+let vaults;
+try { vaults = config.sites.map(s => new Vault({ basePath: BASE, ...s, root: path.resolve(path.dirname(configPath), String(s.root || '.')) })); }
+catch (e) { console.error(`Bad config ${configPath}: ${e.message}`); process.exit(1); }   // e.g. a malformed access rule
 const bySlug = new Map(vaults.map(v => [v.slug, v]));
+// The site a request reads: on a site with `access` rules, only what this reader may see (access.js).
+// Everything that shows vault content must use this, never bySlug directly.
+const siteFor = req => { const v = bySlug.get(req.params.site); return v ? viewFor(v, req.viewer) : undefined; };
 const searchIndex = new SearchIndex();
 const searchLimiter = new RateLimiter({ limit: (config.rateLimit && config.rateLimit.search) || 60, windowMs: 60_000 });
 const proxyAuth = resolveProxyAuth(config.proxyAuth, msg => console.warn('warning: ' + msg));
@@ -77,20 +84,41 @@ if (proxyAuth && !/^(127\.|::1$|localhost$)/.test(HOST)) console.warn(`warning: 
 async function stampOf(vault, rel) {
   try { const st = await fsp.stat(path.join(vault.root, rel)); return `${st.mtimeMs}-${st.size}`; } catch { return 'missing'; }
 }
-// Untrusted sites render with a different Markdown parser (no raw HTML): never share cache entries.
-function fullStamp(vault, stamp) { return `${stamp}|${vault.listHash}|r${RENDER_VERSION}${vault.untrusted ? 'u' : ''}${vault.excalidraw === 'image' ? 'i' : ''}`; }
+// What decides how this note's own text is rendered. Untrusted sites use a different Markdown parser (no raw
+// HTML): never share cache entries. Where its links lead is checked separately (sameAnswers).
+function fullStamp(vault, stamp) { return `${stamp}|r${RENDER_VERSION}${vault.untrusted ? 'u' : ''}${vault.excalidraw === 'image' ? 'i' : ''}`; }
+
+// sameAnswers, asked again only after something changed that other pages can show.
+const rightFor = new WeakMap();   // entry -> Map(cacheKey -> fingerprint it was right for)
+function stillRight(vault, entry) {
+  const now = vault.listHash + vault.metaHash;
+  let seen = rightFor.get(entry);
+  if (seen && seen.get(vault.cacheKey) === now) return true;
+  if (!sameAnswers(vault, entry)) return false;
+  if (!seen) rightFor.set(entry, seen = new Map());
+  if (seen.size > 2000) seen.clear();
+  seen.set(vault.cacheKey, now);
+  return true;
+}
 
 async function getRendered(vault, rel) {
   const stamp = fullStamp(vault, await stampOf(vault, rel));
-  const validateDeps = async deps => { for (const d of deps) if (await stampOf(vault, d.rel) !== d.stamp) return false; return true; };
-  let entry = await cache.get(vault.slug, rel, stamp, validateDeps);
+  // A page rendered for everybody is the same for a signed-in reader when all its links lead to the same
+  // places for them. Only pages that differ are rendered again for that reader.
+  const everybody = vault.viewer && vault !== publicView(bySlug.get(vault.slug)) && publicView(bySlug.get(vault.slug)).note(rel);
+  if (everybody) {
+    const shared = await getRendered(publicView(bySlug.get(vault.slug)), rel);
+    if (stillRight(vault, shared)) return shared;
+  }
+  const validate = async e => { for (const d of e.deps || []) if (await stampOf(vault, d.rel) !== d.stamp) return false; return stillRight(vault, e); };
+  let entry = await cache.get(vault.cacheKey, rel, stamp, validate);
   let fromCache = true;
   if (!entry) {
     fromCache = false;
     const t0 = process.hrtime.bigint();
     const r = await renderer.render(vault, rel);
-    entry = { stamp: fullStamp(vault, r.stamp), html: r.html, data: r.data, headings: r.headings, deps: r.deps, text: r.text, dir: r.dir, lang: r.lang, renderedAt: Date.now(), renderMs: Number(process.hrtime.bigint() - t0) / 1e6 };
-    await cache.set(vault.slug, rel, entry);
+    entry = { asked: r.asked, list: r.list, access: r.access, stamp: fullStamp(vault, r.stamp), html: r.html, data: r.data, headings: r.headings, deps: r.deps, text: r.text, dir: r.dir, lang: r.lang, renderedAt: Date.now(), renderMs: Number(process.hrtime.bigint() - t0) / 1e6 };
+    await cache.set(vault.cacheKey, rel, entry);
   }
   return { ...entry, fromCache };
 }
@@ -104,14 +132,16 @@ function notFound(res, vault, msg, extraHtml = '') {
 
 function etagFor(parts) { return `W/"${Buffer.from(parts.join('|')).toString('base64url')}"`; }
 function sendConditional(req, res, etag) {
-  res.set('ETag', etag); res.set('Cache-Control', 'no-cache'); // always revalidate; the server answers 304 in microseconds
+  res.set('ETag', etag); res.set('Cache-Control', res.locals.private ? 'private, no-cache' : 'no-cache'); // always revalidate; the server answers 304 in microseconds
   // A 304 must not carry a new CSP nonce: browsers merge 304 headers into the cached response, whose body has the old nonce.
   if (req.headers['if-none-match'] === etag) { res.removeHeader('Content-Security-Policy'); res.status(304).end(); return true; }
   return false;
 }
 
 // ---- app --------------------------------------------------------------------
-const app = express();
+const app = asyncSafe(express());
+// Query values are strings (or lists of strings): never objects, whose own toString() could be anything.
+app.set('query parser', 'simple');
 app.disable('x-powered-by');
 app.set('etag', false);
 app.set('trust proxy', config.trustProxy || false);
@@ -126,7 +156,7 @@ if (LOG) app.use((req, res, next) => {
 // Trusted reverse proxy sign-in (top-level proxyAuth): sets req.proxyUser for the site auth gate and the editor.
 app.use(proxyAuthMiddleware(proxyAuth, { trustProxy: !!config.trustProxy, log }));
 
-const r = express.Router();          // everything below is mounted at BASE
+const r = asyncSafe(express.Router());          // everything below is mounted at BASE
 app.use(BASE || '/', r);
 if (BASE) app.get('/', (req, res) => res.redirect(BASE + '/'));
 // Public library files only (no vault content): any page may use them. The embed kit (src/embed.js) loads its
@@ -154,13 +184,13 @@ r.get('/', (req, res) => {
 });
 
 r.get('/_health', (req, res) => {
-  res.json({ ok: true, uptimeSec: Math.round((Date.now() - STARTED) / 1000), version: INSTALLED, sites: vaults.map(v => ({ slug: v.slug, notes: v.notes.size, ok: fs.existsSync(v.root) })), cacheEntries: cache.size() });
+  res.json({ ok: true, uptimeSec: Math.round((Date.now() - STARTED) / 1000), version: INSTALLED, sites: vaults.map(v => ({ slug: v.slug, notes: viewFor(v).notes.size, ok: fs.existsSync(v.root) })), cacheEntries: cache.size() });
 });
 
 r.get('/_stats', (req, res) => {
   res.json({ cache: { ...cache.stats, entries: cache.size(), maxEntries: cache.maxEntries, disk: !!cacheDir }, renderVersion: RENDER_VERSION, layoutVersion: LAYOUT_VERSION, uptimeSec: Math.round((Date.now() - STARTED) / 1000),
     search: Object.fromEntries([...searchIndex.byVault].map(([k, v]) => [k, { docs: v.docs, builtAt: v.builtAt }])),
-    sites: vaults.map(v => ({ slug: v.slug, notes: v.notes.size, files: v.files.size, listHash: v.listHash, linkHash: v.linkHash, snippets: v.snippets.map(s => s.name), auth: !!v.auth, edit: !!v.editor })) });
+    sites: vaults.map(v => viewFor(v)).map(v => ({ slug: v.slug, notes: v.notes.size, files: v.files.size, work: v.work, listHash: v.listHash, linkHash: v.linkHash, snippets: v.snippets.map(s => s.name), auth: !!v.auth, access: !!v.access, edit: !!v.editor })) });
 });
 
 r.get('/robots.txt', (req, res) => res.type('text/plain').send(seo.robots(vaults, config, BASE)));
@@ -176,64 +206,84 @@ r.use('/:site/', (req, res, next) => {
   next();
 });
 
+// Who is reading, for sites with `access` rules: the host page's server says so (access.js). Answers on such
+// sites, and on sites with a login, are never kept by a shared cache.
+r.use('/:site/', (req, res, next) => {
+  const v = bySlug.get(req.params.site);
+  if (v && v.access) req.viewer = viewerOf(v.access, req, { trustProxy: !!config.trustProxy, log });
+  if (v && (v.access || v.auth)) { res.locals.private = true; res.set('Cache-Control', 'private, no-cache'); }
+  next();
+});
+
 // Per-site access control applies to everything under /:site/.
 const siteLoginLimiter = new RateLimiter({ limit: (config.rateLimit && config.rateLimit.login) || 10, windowMs: 60_000 }); // failed Basic-auth attempts per IP
 r.use('/:site/', (req, res, next) => { const v = bySlug.get(req.params.site); if (!v) return next(); if (enforce(v, req, res, siteLoginLimiter)) return; next(); });
 
 r.get('/:site/sitemap.xml', (req, res, next) => {
-  const vault = bySlug.get(req.params.site); if (!vault) return next();
-  res.type('application/xml').send(seo.sitemap(vault, config));
+  const vault = siteFor(req); if (!vault) return next();
+  res.type('application/xml').send(seo.sitemap(viewFor(bySlug.get(vault.slug)), config));   // what everybody may see, whoever asks
 });
 
 // Vault CSS snippets (from .obsidian/snippets), only the enabled ones.
 r.get('/:site/_snippets/:name.css', (req, res, next) => {
-  const vault = bySlug.get(req.params.site); if (!vault) return next();
+  const vault = siteFor(req); if (!vault) return next();
   const s = vault.snippet(req.params.name); if (!s) return res.status(404).type('text').send('no such snippet');
   res.sendFile(s.abs, { maxAge: '1d', lastModified: true });
 });
 
 // Graph view: JSON built from the index (cheap), and the page around the canvas.
 r.get('/:site/_graph.json', (req, res, next) => {
-  const vault = bySlug.get(req.params.site); if (!vault) return next();
+  const vault = siteFor(req); if (!vault) return next();
   const rel = req.query.rel ? String(req.query.rel) : null;
   const depth = Math.min(6, Math.max(1, Number(req.query.depth) || 1));
   const tags = req.query.tags !== undefined && req.query.tags !== '0';
-  const etag = etagFor(['g', vault.listHash, vault.linkHash, viewsHash(vault), rel || '', String(depth), tags ? 't' : '']);
+  const etag = etagFor(['g', vault.listHash, vault.linkHash, vault.metaHash, viewsHash(vault), rel || '', String(depth), tags ? 't' : '']);
   if (sendConditional(req, res, etag)) return;
   res.json(buildGraph(vault, { rel, depth, tags }));
 });
 const graphShell = req => req.query.shell !== undefined && req.query.shell !== '0';
 const graphTheme = req => (graphShell(req) && (req.query.theme === 'dark' || req.query.theme === 'light') ? req.query.theme : '');
 r.get('/:site/_graph', (req, res, next) => {
-  const vault = bySlug.get(req.params.site); if (!vault) return next();
+  const vault = siteFor(req); if (!vault) return next();
   const focus = req.query.focus ? String(req.query.focus) : '';
   res.type('html').send(graphDocument({ vault, vaults, config, focus: vault.notes.has(focus) ? focus : '', siteLang: config.lang, nonce: res.locals.cspNonce, shell: graphShell(req), theme: graphTheme(req) }));
 });
 // Explore: the second graph view (section bubbles, cluster/radial layouts, colour by property, path finder).
 r.get('/:site/_explore', (req, res, next) => {
-  const vault = bySlug.get(req.params.site); if (!vault) return next();
+  const vault = siteFor(req); if (!vault) return next();
   const focus = req.query.focus ? String(req.query.focus) : '';
   res.type('html').send(exploreDocument({ vault, vaults, config, focus: vault.notes.has(focus) ? focus : '', siteLang: config.lang, nonce: res.locals.cspNonce, shell: graphShell(req), theme: graphTheme(req) }));
 });
 
+// One folder of the menu, for large vaults (layout.js menu()).
+r.get('/:site/_nav', (req, res, next) => {
+  const vault = siteFor(req); if (!vault) return next();
+  const is = k => req.query[k] !== undefined && req.query[k] !== '0';
+  const html = menuPart(vault, String(req.query.path || '').replace(/^\/+|\/+$/g, ''), modeQuery(is('embed') ? 'embed' : is('shell') ? 'shell' : '', String(req.query.theme || ''), String(req.query.chrome || '')));
+  if (html === null) return res.status(404).type('text').send('no such folder');
+  if (sendConditional(req, res, etagFor(['n', vault.cacheKey, require('crypto').createHash('sha1').update(html).digest('base64url')]))) return;
+  res.type('html').send(html);
+});
+
 // Headless embedding (src/embed.js): the vault as JSON for <websidian-vault> on another site, with CORS.
-embedApi.install(r, { config, bySlug, getRendered, stampOf, etagFor, sendConditional, log });
+embedApi.install(r, { config, siteFor, getRendered, stampOf, etagFor, sendConditional, log });
 
 // Search: MiniSearch index over the cached plain text, rebuilt when notes change.
 r.get('/:site/_search', searchLimiter.middleware(), async (req, res, next) => {
-  const vault = bySlug.get(req.params.site); if (!vault) return next();
+  const vault = siteFor(req); if (!vault) return next();
   const q = String(req.query.q || '').trim().slice(0, 120);
   if (q.length < 2) return res.json([]);
   try {
-    const ms = await searchIndex.ensure(vault, getRendered);
-    const hits = searchIndex.query(ms, q, { limit: Math.min(50, Number(req.query.limit) || 25) });
-    res.json(hits.map(h => ({ ...h, url: vault.noteUrl(h.rel), folder: h.folder })));
+    const ms = await searchIndex.ensure(bySlug.get(vault.slug), (v, rel) => renderer.readText(v, rel));
+    const hits = searchIndex.find(ms, vault, q, { limit: Math.min(50, Number(req.query.limit) || 25) });
+    // The score depends on every note, so with access rules it would say something about the hidden ones.
+    res.json(hits.map(({ score, ...h }) => ({ ...h, ...(vault.access ? {} : { score }), url: vault.noteUrl(h.rel), folder: h.folder })));
   } catch (e) { console.error('search failed:', e); res.status(500).json({ error: 'search failed' }); }
 });
 
 // Excalidraw: a drawing's scene as safe JSON for the browser viewer (src/excalidraw.js).
 r.get('/:site/_drawing/*', async (req, res, next) => {
-  const vault = bySlug.get(req.params.site); if (!vault) return next();
+  const vault = siteFor(req); if (!vault) return next();
   let rel;
   try { rel = decodeURIComponent(req.params[0] || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, ''); } catch { return res.status(404).json({ error: 'bad path' }); }
   if (rel.split('/').includes('..') || !vault.isDrawing(rel)) return res.status(404).json({ error: 'no such drawing' });
@@ -242,6 +292,7 @@ r.get('/:site/_drawing/*', async (req, res, next) => {
   const etag = etagFor(['x1', stamp, vault.listHash, vault.untrusted ? 'u' : '']);
   if (sendConditional(req, res, etag)) return;
   let scene;
+  if (vault.mayRead && vault.note(rel)) { try { await renderer.read(vault, rel); } catch { return res.status(404).json({ error: 'no such drawing' }); } }
   try { scene = await loadDrawing(vault, rel); }
   catch (e) { log('error', { path: req.originalUrl, message: e.message }); return res.status(500).json({ error: 'could not read the drawing' }); }
   if (!scene) return res.status(404).json({ error: 'no drawing data in this file' });
@@ -252,7 +303,7 @@ r.get('/:site/_drawing/*', async (req, res, next) => {
 const editing = editor.install(r, { config, vaults, bySlug, renderer, log, layoutVersion: LAYOUT_VERSION, esm, proxyAuth, assist, agents });
 
 r.get('/:site/*', async (req, res, next) => {
-  const vault = bySlug.get(req.params.site); if (!vault) return next();
+  const vault = siteFor(req); if (!vault) return next();
   const editUser = editing.currentUser(vault, req);   // null for the public; adds the Edit button when set
   let rel;
   try { rel = decodeURIComponent(req.params[0] || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, ''); } catch { return notFound(res, vault, 'Bad path'); }
@@ -299,7 +350,7 @@ r.get('/:site/*', async (req, res, next) => {
       if (file.ext === '.svg') res.set('Content-Security-Policy', SVG_CSP); else res.removeHeader('Content-Security-Policy');
     }
     // `root`: the dotfile check applies to the vault-relative path only, so a vault under e.g. ~/.hermes works.
-    return res.sendFile(file.rel, { root: vault.root, maxAge: '1h', lastModified: true, etag: true, dotfiles: 'deny' }, err => { if (err) next(err); });
+    return res.sendFile(file.rel, { root: vault.root, maxAge: '1h', cacheControl: !res.locals.private, lastModified: true, etag: true, dotfiles: 'deny' }, err => { if (err) next(err); });
   }
 
   // 2. Sections. A folder's URL serves its folder note (`Guide/Guide.md`), or a
@@ -310,7 +361,7 @@ r.get('/:site/*', async (req, res, next) => {
       // There is a folder note: fall through and render it at this URL.
       rel = folderNode.rel;
     } else if (vault.sectionIndex !== false) {
-      const etag = etagFor([vault.listHash, vault.linkHash, 'l' + LAYOUT_VERSION, 's1', modeKey]);
+      const etag = etagFor([vault.cacheKey, vault.listHash, vault.metaHash, 'l' + LAYOUT_VERSION, 's1', modeKey]);
       if (sendConditional(req, res, etag)) return;
       const body = sectionPage(vault, folderNode);
       return res.type('html').send(page({ vault, vaults, config, rel: folderNode.path, title: folderNode.title, body, data: {}, headings: [], siteLang: config.lang, embed, shell, theme, chrome, nonce: res.locals.cspNonce }));
@@ -325,19 +376,23 @@ r.get('/:site/*', async (req, res, next) => {
   const canonical = vault.noteUrl(noteRel);
   if (rel !== '' && req.query.raw === undefined && BASE + req.path !== canonical) return res.redirect(301, canonical + modeQuery);
 
-  if (req.query.raw !== undefined) return res.type('text/markdown; charset=utf-8').sendFile(note.abs);
+  if (req.query.raw !== undefined) {
+    // The source names notes and files the rendered page leaves out, so it is not served with access rules.
+    if (vault.access) return notFound(res, vault, 'This page is not published.');
+    return res.type('text/markdown; charset=utf-8').sendFile(note.abs, { cacheControl: !res.locals.private });
+  }
   if (note.drawing) return drawingPage(noteRel, note.title);
 
   // 4. HTTP cache: ETag from the note's stamp + everything that shapes the page.
   const stamp = await stampOf(vault, noteRel);
-  if (stamp === 'missing') { await vault.scan(); return notFound(res, vault, 'This note was just removed.'); }
-  const etag = etagFor([fullStamp(vault, stamp), vault.linkHash, 'l' + LAYOUT_VERSION, modeKey, editUser ? 'ed' : '', vault.snippets.map(s => s.mtimeMs).join(',')]);
+  if (stamp === 'missing') { await vault.update([noteRel]); return notFound(res, vault, 'This note was just removed.'); }
+  const etag = etagFor([vault.cacheKey, fullStamp(vault, stamp), vault.listHash, vault.metaHash, 'l' + LAYOUT_VERSION, modeKey, editUser ? 'ed' : '', vault.snippets.map(s => s.mtimeMs).join(',')]);
   if (sendConditional(req, res, etag)) return;
 
   // 5. Render (or take from cache) and wrap in the layout.
   let entry;
   try { entry = await getRendered(vault, noteRel); }
-  catch (e) { console.error(`render failed for ${noteRel}:`, e); return res.status(500).type('text').send('Render error: ' + e.message); }
+  catch (e) { if (e.status === 404) return notFound(res, vault, 'This page is not published.'); console.error(`render failed for ${noteRel}:`, e); return res.status(500).type('text').send('Render error: ' + e.message); }
   res.set('X-Render', entry.fromCache ? 'cache' : `rendered ${entry.renderMs.toFixed(1)}ms`);
 
   // A folder note gets the generated list of its section appended, so the
@@ -362,11 +417,15 @@ app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   res.status(err.status || 500).type('text').send(err.status ? err.message : 'Internal error');
 });
 
+// Last resort, for an error outside any request (a watcher, a timer): say so and keep serving.
+process.on('unhandledRejection', e => console.error('unhandled rejection:', e));
+
 // ---- start --------------------------------------------------------------------
 (async () => {
   for (const v of vaults) {
     if (!fs.existsSync(v.root)) { console.error(`[${v.slug}] vault folder not found: ${v.root}`); process.exit(1); }
     await v.scan();
+    viewFor(v);   // what everybody may see, before the first visitor asks
     v.watch();
     log('vault', { site: v.slug, notes: v.notes.size, files: v.files.size, snippets: v.snippets.length, auth: !!v.auth, root: v.root });
   }
@@ -379,7 +438,7 @@ app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
 // Pre-render everything in the background so first visits are instant too.
 async function warmUp() {
   const t0 = Date.now(); let n = 0;
-  for (const v of vaults) for (const note of v.visibleNotesSorted()) { try { await getRendered(v, note.rel); n++; } catch (e) { console.warn(`warm-up: ${note.rel}: ${e.message}`); } }
-  for (const v of vaults) { try { await searchIndex.ensure(v, getRendered); } catch (e) { console.warn(`search index: ${e.message}`); } }
+  for (const v of vaults.map(x => viewFor(x))) for (const note of v.visibleNotesSorted().slice(0, cache.maxEntries)) { try { await getRendered(v, note.rel); n++; } catch (e) { console.warn(`warm-up: ${note.rel}: ${e.message}`); } }
+  for (const v of vaults) { try { await searchIndex.ensure(v, (x, rel) => renderer.readText(x, rel)); } catch (e) { console.warn(`search index: ${e.message}`); } }
   log('warm-up', { notes: n, ms: Date.now() - t0, rendered: cache.stats.renders, fromCache: cache.stats.hits + cache.stats.diskHits });
 }

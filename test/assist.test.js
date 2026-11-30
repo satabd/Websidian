@@ -307,7 +307,7 @@ test('a CLI that never answers is killed, and the browser is told nothing', asyn
 
 // ---- over HTTP -------------------------------------------------------------
 
-const PORT = 18900 + Math.floor(Math.random() * 300);
+const PORT = 33500 + Math.floor(Math.random() * 400);
 let tmp, proc;
 const url = p => `http://127.0.0.1:${PORT}${p}`;
 

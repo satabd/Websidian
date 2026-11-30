@@ -19,7 +19,7 @@ const { folderTitle } = require('./vault');
 const { pageTags } = require('./seo');
 const { nonceAttr, withNonce } = require('./untrusted');
 
-const LAYOUT_VERSION = 28;   // 28: shell mode takes a host palette (websidian:palette), can flow with the host page (&flow=1) and leaves the site choice to the host; the note tree centres the current note without scrolling the page; 24: graph and explore pages take the host theme and survive a missing theme button; 23: shell chrome levels (&chrome=tree|none) and their CSS; 22: dates in `title:`/`updated:` print as days, not Date strings; 21: shell mode (?shell=1) for a host application's own chrome; 20: Explore reach + named views (explore.js, app.css); 19: dir="auto" on sidebar, table of contents and backlink titles; detected page direction
+const LAYOUT_VERSION = 30;   // 30: the menu of a large vault is loaded folder by folder; 29: no arrow on a folder that holds only its folder note; 28: shell mode takes a host palette (websidian:palette), can flow with the host page (&flow=1) and leaves the site choice to the host; the note tree centres the current note without scrolling the page; 24: graph and explore pages take the host theme and survive a missing theme button; 23: shell chrome levels (&chrome=tree|none) and their CSS; 22: dates in `title:`/`updated:` print as days, not Date strings; 21: shell mode (?shell=1) for a host application's own chrome; 20: Explore reach + named views (explore.js, app.css); 19: dir="auto" on sidebar, table of contents and backlink titles; detected page direction
 
 // JSON inside <script>: a note path containing "</script>" must not close the tag.
 const scriptJson = v => JSON.stringify(v).replace(/</g, '\\u003c');
@@ -51,24 +51,36 @@ function themeAttr(theme) {
   return theme === 'dark' || theme === 'light' ? ` data-theme="${theme}"` : '';
 }
 
-function navTree(node, currentRel, depth = 0, q = '') {
-  let out = '';
-  for (const f of node.folders) {
+// The menu. A large vault gets only the folders on the way to the current note; the others are loaded when the
+// reader opens them (`_nav`, public/app.js), and a long list shows its first part. Without scripts, each closed
+// folder still links to its own page.
+const SMALL_MENU = 500, MENU_PART = 200;
+function menu(vault, rel, q) { return navTree(vault.getTree(), rel, 0, q, vault.visibleCount > SMALL_MENU ? vault : null); }
+// One folder's entries, as `_nav` sends them.
+function menuPart(vault, folder, q) { const node = vault.folderNode(folder); return node ? navTree(node, '', 1, q, vault, true) : null; }
+
+function navTree(node, currentRel, depth = 0, q = '', lazy = null, whole = false) {
+  let out = '', left = 0;
+  const part = list => { if (!lazy || whole || list.length <= MENU_PART) return list; const some = list.filter((x, i) => i < MENU_PART || x.rel === currentRel || folderContains(x, currentRel)); left += list.length - some.length; return some; };
+  for (const f of part(node.folders)) {
     const contains = folderContains(f, currentRel);
+    const closed = lazy && !contains;
     // A folder with a folder note is a page of its own, so its label is a link.
     const current = f.rel && f.rel === currentRel;
     const label = f.url
       ? `<a class="nav-folder-note${current ? ' is-current' : ''}" href="${f.url}${q}"${current ? ' aria-current="page"' : ''}>${escapeHtml(f.title)}</a>`
       : escapeHtml(f.title);
-    out += `<details class="nav-folder"${contains || depth === 0 ? ' open' : ''}><summary>${label}</summary><div class="nav-children">${navTree(f, currentRel, depth + 1, q)}</div></details>`;
+    const inside = !closed ? navTree(f, currentRel, depth + 1, q, lazy) : f.notes.length || f.folders.length ? `<a class="nav-note nav-wait" href="${lazy.folderUrl(f.path)}${q}">…</a>` : '';
+    out += `<details class="nav-folder"${contains || (depth === 0 && !lazy) ? ' open' : ''}${closed && inside ? ` data-nav="${escapeHtml(f.path)}"` : ''}><summary>${label}</summary><div class="nav-children">${inside}</div></details>`;
   }
-  for (const n of node.notes) {
+  for (const n of part(node.notes)) {
     out += `<a class="nav-note${n.rel === currentRel ? ' is-current' : ''}${n.isBase ? ' nav-base' : ''}" href="${n.url}${q}" dir="auto"${n.lang ? ` lang="${escapeHtml(n.lang)}"` : ''}${n.rel === currentRel ? ' aria-current="page"' : ''}>${n.isBase ? '▦ ' : ''}${escapeHtml(n.title)}</a>`;
   }
+  if (left) out += `<button type="button" class="nav-more" data-nav="${escapeHtml(node.path)}">Show ${left} more…</button>`;
   return out;
 }
 function folderContains(node, rel) {
-  return node.rel === rel || node.notes.some(n => n.rel === rel) || node.folders.some(f => folderContains(f, rel));
+  return !!rel && (node.rel === rel || (typeof node.path === 'string' && rel.startsWith(node.path + '/')));
 }
 
 function breadcrumbs(vault, rel, q = '') {
@@ -178,7 +190,7 @@ ${faviconTag(vault)}`;
 // notes that have at least one link; the client fetches _graph.json?rel=…
 function localGraph(vault, rel) {
   if (!rel || !vault.notes.has(rel)) return '';
-  const links = (vault.backlinks.get(rel) || []).length + (vault.metaCache.get(rel)?.links || []).length;
+  const links = (vault.backlinks.get(rel) || []).length + vault.note(rel).links.length;
   if (!links) return '';
   return `<section class="local-graph"><div class="toc-title">Graph <a class="local-graph-open" href="${vault.siteUrl()}_graph?focus=${encodeURIComponent(rel)}" title="Open graph view">⤢</a></div><canvas class="local-graph-canvas" data-graph="${vault.siteUrl()}_graph.json?rel=${encodeURIComponent(rel)}&depth=1" data-center="${escapeHtml(rel)}" aria-label="Local graph of linked notes"></canvas></section>`;
 }
@@ -415,7 +427,7 @@ ${bar ? `<header class="topbar shell-topbar">
   <a class="graph-btn" href="${withShell(vault.siteUrl() + '_graph' + (rel && vault.notes.has(rel) ? '?focus=' + encodeURIComponent(rel) : ''), true, theme)}" aria-label="Graph view" title="Graph view">◉</a>
 </header>` : ''}
 <div class="shell">
-  ${tree ? `<aside class="sidebar" id="sidebar"><nav class="nav" aria-label="Documents">${navTree(vault.getTree(), rel, 0, q)}</nav></aside>` : ''}
+  ${tree ? `<aside class="sidebar" id="sidebar"><nav class="nav" aria-label="Documents">${menu(vault, rel, q)}</nav></aside>` : ''}
   <main class="main">
     ${lang2}
     ${article}
@@ -451,7 +463,7 @@ ${head({ vault, config, rel, title, data, body, assets, nonce })}
   ${shell ? '' : `<button class="theme-btn" id="themeBtn" aria-label="Toggle theme">◐</button>`}
 </header>
 <div class="shell">
-  <aside class="sidebar" id="sidebar"><nav class="nav" aria-label="Documents">${navTree(vault.getTree(), rel, 0, q)}</nav></aside>
+  <aside class="sidebar" id="sidebar"><nav class="nav" aria-label="Documents">${menu(vault, rel, q)}</nav></aside>
   <main class="main">
     <div class="crumbs">${breadcrumbs(vault, rel, q)}</div>
     ${article}
@@ -466,7 +478,7 @@ ${scripts(vault, rel, 'full', assets, body, nonce, vaults.length > 1)}
 
 function sitesIndex(vaults, basePath = '') {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Documentation</title><link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#7c3aed"/><text x="16" y="23" font-family="system-ui,sans-serif" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">W</text></svg>')}"><link rel="stylesheet" href="${basePath}/_static/app.css?v=${LAYOUT_VERSION}"></head>
-<body><main class="main sites"><h1>Documentation</h1><ul class="site-list">${vaults.map(v => `<li><a href="${v.siteUrl()}">${escapeHtml(v.title)}</a><span class="muted">${v.visibleNotesSorted().length} pages${v.auth ? ' · restricted' : ''}</span></li>`).join('')}</ul></main></body></html>`;
+<body><main class="main sites"><h1>Documentation</h1><ul class="site-list">${vaults.map(v => `<li><a href="${v.siteUrl()}">${escapeHtml(v.title)}</a><span class="muted">${require('./access').viewFor(v).visibleNotesSorted().length} pages${v.auth ? ' · restricted' : ''}</span></li>`).join('')}</ul></main></body></html>`;
 }
 
-module.exports = { faviconTag, page, sitesIndex, graphDocument, exploreDocument, LAYOUT_VERSION, langName };
+module.exports = { menuPart, modeQuery, faviconTag, page, sitesIndex, graphDocument, exploreDocument, LAYOUT_VERSION, langName };

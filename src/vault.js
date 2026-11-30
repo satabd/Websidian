@@ -8,6 +8,8 @@ const fsp = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
 const yaml = require('js-yaml');
+const { resolveAccess, noteAccess, needsOf } = require('./access');
+const { VaultIndex, collator, byPath, compareOrder, folderTitle } = require('./vaultindex');
 
 const NOTE_EXT = '.md';
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.bmp', '.avif']);
@@ -40,22 +42,6 @@ function frontmatterTitle(value, fallback) {
   return title.trim() ? title : fallback;
 }
 
-function folderTitle(name, overrides) {
-  if (overrides && overrides[name]) return overrides[name];
-  return name.replace(/^\d+[-_. ]*/, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) || name;
-}
-
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-
-// `order:` in frontmatter wins; everything without one keeps the natural sort,
-// after everything with one. Non-numeric `order:` is ignored rather than trusted.
-function compareOrder(a, b, fallbackA, fallbackB) {
-  const na = a === undefined || a === null || a === '' || !Number.isFinite(Number(a)) ? Infinity : Number(a);
-  const nb = b === undefined || b === null || b === '' || !Number.isFinite(Number(b)) ? Infinity : Number(b);
-  if (na !== nb) return na - nb;
-  return collator.compare(fallbackA, fallbackB);
-}
-
 // Targets of [[wikilinks]] and ![[embeds]] in a note body, without heading/alias parts.
 function extractLinkTargets(body) {
   const out = [];
@@ -75,13 +61,14 @@ function extractTags(body, data) {
     const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[,\s]+/) : [];
     for (const t of list) { const s = String(t == null ? '' : t).trim().replace(/^#/, ''); if (s) out.add(s); }
   }
-  const clean = body.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '').replace(/%%[\s\S]*?%%/g, '').replace(/\[[^\]\n]*\]\([^)\n]*\)/g, ' ');
+  const clean = body.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '').replace(/%%[\s\S]*?%%/g, '').replace(/\[[^\[\]\n]{0,1000}\]\([^()\n]{0,2000}\)/g, ' ');
   for (const m of clean.matchAll(TAG_RE)) out.add(m[2].replace(/\/+$/, ''));
   return [...out].filter(Boolean);
 }
 
-class Vault {
+class Vault extends VaultIndex {
   constructor(site) {
+    super();
     this.slug = site.slug;
     this.title = site.title || site.slug;
     this.root = path.resolve(site.root);
@@ -95,6 +82,8 @@ class Vault {
     this.basePath = (site.basePath || '').replace(/\/$/, '');
     this.brand = site.brand || {};
     this.auth = site.auth && (site.auth.users || site.auth.token) ? site.auth : null;
+    this.access = resolveAccess(site.access, site.slug);   // per-reader rules (access.js), or null
+    this.cacheKey = site.slug;   // render cache and search index; a reader's view has its own
     this.webhook = site.webhook || null;
     this.edit = site.edit;          // editor settings; resolved in editor.js against the global `edit`
     this.agents = site.agents;      // `false` turns the editor's agent panel off for this site
@@ -102,17 +91,16 @@ class Vault {
     this.excalidraw = site.excalidraw === false || site.excalidraw === 'image' ? 'image' : 'viewer'; // "image": only the plugin's exported picture, no viewer
     this.snippetsCfg = site.snippets === undefined ? !site.untrusted : site.snippets; // untrusted: an agent could write CSS, so off unless asked // true = Obsidian's enabled ones, "all", [names], or false
     this.snippets = [];          // [{ name, abs, mtimeMs }] CSS snippets to include on every page
-    this.backlinks = new Map();  // rel -> [rel of notes linking here]
-    this.linkHash = '';
-    this.notes = new Map();      // rel -> { rel, abs, base, title, folder, mtimeMs, size, data, hidden }
-    this.files = new Map();      // rel -> { rel, abs, name, ext, mtimeMs, size } (non-note files)
-    this.byBase = new Map();     // lower basename (no ext) -> [rel]
-    this.fileByBase = new Map(); // lower filename (with ext) -> [rel]
-    this.listHash = '';
-    this.metaCache = new Map();  // rel -> { stamp, title, data }
-    this.tree = null;
-    this._rescanTimer = null;
-    this._scanning = null;
+    this._startIndex();              // notes, files, names, links, folders (vaultindex.js)
+    this.restricted = new Map();     // group -> Map(rel -> isNote): what needs that group (access.js)
+    this.dirs = new Map();           // folder on disk -> { files: Set(rel), dirs: Set(folder) }, hidden notes included
+    this.indexGen = 0;               // goes up when something other pages can show changed; never for a check that found nothing
+    this.contentGen = 0;             // goes up when any file changed
+    this.rescanSeconds = Number(site.rescanSeconds) > 0 ? Number(site.rescanSeconds) : 0;   // fixed time between safety checks
+    this.work = { scans: 0, checked: 0, read: 0, missed: 0 };   // what keeping up to date has cost (shown by tests and benchmarks)
+    this._queue = Promise.resolve();
+    this._waitingScan = null;
+    this._pending = new Map();       // path from the watcher -> was it added, removed or renamed?
     this.onChange = null;
   }
 
@@ -126,90 +114,227 @@ class Vault {
     return false;
   }
 
-  async scan() {
-    if (this._scanning) return this._scanning;
-    this._scanning = this._scan().finally(() => { this._scanning = null; });
-    return this._scanning;
+  // ---- keeping up to date ---------------------------------------------------
+  // Every change goes through one queue, so two of them never mix. Reading happens first; then all changes are
+  // applied at once, without a pause in between, so a request sees the vault before or after, never half of it.
+  _run(job) {
+    const done = this._queue.then(job);
+    this._queue = done.catch(() => {});
+    return done;
   }
 
-  async _scan() {
-    const notes = new Map(), files = new Map();
-    const walk = async (dir) => {
-      let entries;
-      try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch { return; }
-      for (const e of entries) {
-        const abs = path.join(dir, e.name);
-        const rel = toPosix(path.relative(this.root, abs));
-        if (this.isExcluded(rel, e.isDirectory())) continue;
-        if (e.isDirectory()) { await walk(abs); continue; }
-        if (!e.isFile()) continue;
-        let st; try { st = await fsp.stat(abs); } catch { continue; }
-        const ext = path.extname(e.name).toLowerCase();
-        const dir2 = toPosix(path.dirname(rel));
-        const entry = { rel, abs, base: path.basename(e.name, ext), name: e.name, ext, mtimeMs: st.mtimeMs, size: st.size, folder: dir2 === '.' ? '' : dir2 };
-        if (ext === NOTE_EXT) notes.set(rel, entry); else files.set(rel, entry);
-      }
-    };
-    await walk(this.root);
+  // Compare every file with what is known. Files that did not change are not read, and when nothing changed
+  // nothing is made again. `force` reads every note again. Returns the vault.
+  scan({ force = false } = {}) {
+    // A scan that has not started yet will see everything this one would.
+    if (this._waitingScan && !force) return this._waitingScan;
+    const job = this._run(async () => { if (this._waitingScan === job) this._waitingScan = null; await this._scanAll(force); return this; });
+    if (!force) this._waitingScan = job;
+    return job;
+  }
 
-    // Frontmatter titles for navigation; cached per file by mtime+size so a
-    // rescan only re-reads notes that changed.
-    for (const n of notes.values()) {
-      const stamp = `${n.mtimeMs}-${n.size}`;
-      let meta = this.metaCache.get(n.rel);
-      if (!meta || meta.stamp !== stamp) {
-        let data = {}, links = [], tags = [];
+  // Only these paths (files or folders, relative to the vault): what the watchdog, the editor and agents report.
+  // `deep`: folders whose whole content may be new (they appeared, or were renamed).
+  update(paths, { deep = () => false } = {}) {
+    const list = [...new Set([...paths].map(p => String(p).replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')))];
+    return this._run(() => this._updateSome(list, deep));
+  }
+
+  async _scanAll(force) {
+    this.work.scans++;
+    const found = new Map();
+    if (!await this._walk('', found)) {
+      // The root itself cannot be read (a drive that is not there right now): keep what we have.
+      console.warn(`[${this.slug}] cannot read ${this.root}; keeping the last known content`);
+      return 0;
+    }
+    const gone = [];
+    for (const map of [this.notes, this.files]) for (const rel of map.keys()) if (!found.has(rel)) gone.push(rel);
+    await this._scanSnippets();
+    return this._bring(found, gone, force);
+  }
+
+  // The files below a folder: rel -> { mtimeMs, size }. False when that folder cannot be read.
+  async _walk(folder, found) {
+    let entries;
+    try { entries = await fsp.readdir(path.join(this.root, folder), { withFileTypes: true }); } catch { return false; }
+    const files = [], folders = [];
+    for (const e of entries) {
+      const rel = folder ? folder + '/' + e.name : e.name;
+      if (this.isExcluded(rel, e.isDirectory())) continue;
+      if (e.isDirectory()) folders.push(rel); else if (e.isFile()) files.push(rel);
+    }
+    await inBatches(files, 64, async rel => { const st = await this._stat(rel); if (st) found.set(rel, st); });
+    for (const f of folders) await this._walk(f, found);
+    return true;
+  }
+  async _stat(rel) {
+    this.work.checked++;
+    try { const st = await fsp.stat(path.join(this.root, rel)); return st.isFile() ? { mtimeMs: st.mtimeMs, size: st.size } : null; } catch { return null; }
+  }
+
+  // Everything known under a path: the file itself, or all files below the folder.
+  _known(rel) {
+    if (this.notes.has(rel) || this.files.has(rel)) return [rel];
+    const out = [];
+    (function below(dirs, folder) { const d = dirs.get(folder); if (!d) return; out.push(...d.files); for (const f of d.dirs) below(dirs, f); })(this.dirs, rel);
+    return out;
+  }
+
+  async _updateSome(list, deep) {
+    if (list.includes('') || list.length > 1000) return this._scanAll(false);
+    const found = new Map(), gone = new Set(), parents = new Map();
+    let snippets = false;
+    for (const rel of list) {
+      const parts = rel.split('/');
+      if (parts[0] === '.obsidian') { snippets = true; continue; }
+      if (parts.some(p => p.startsWith('.'))) continue;   // dotfiles and dot-folders (.git, .trash); "..", too
+      const parent = parts.slice(0, -1).join('/');
+      if (!parents.has(parent)) parents.set(parent, new Set());
+      parents.get(parent).add(parts[parts.length - 1]);
+    }
+    if (parents.size) {
+      let rootReal; try { rootReal = await fsp.realpath(this.root); } catch { return this._scanAll(false); }
+      for (const [parent, names] of parents) {
+        if (parent && this.isExcluded(parent, true)) continue;
+        let entries;
         try {
-          const src = await fsp.readFile(n.abs, 'utf8');
-          const parsed = parseFrontmatter(src); data = parsed.data;
-          links = extractLinkTargets(parsed.body);
-          tags = extractTags(parsed.body, data);
-        } catch { /* unreadable: keep defaults */ }
-        meta = { stamp, data, links, tags, title: frontmatterTitle(data.title, n.base) };
-        this.metaCache.set(n.rel, meta);
+          // The folder must be where its name says: not a link to another place, and not another spelling of
+          // its name (Windows and macOS ignore case). If it is anything else, the full comparison decides.
+          const real = await fsp.realpath(path.join(this.root, parent));
+          if (toPosix(path.relative(rootReal, real)) !== parent) return this._scanAll(false);
+          entries = await fsp.readdir(real, { withFileTypes: true });
+        } catch (e) {
+          if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') return this._scanAll(false);
+          for (const rel of this._known(parent)) gone.add(rel);
+          continue;
+        }
+        // A name may be reported in another spelling than it has on disk: upper and lower case on Windows and
+        // macOS, another form of an accented letter. So every spelling of it is looked at.
+        const fold = s => s.normalize('NFC').toLowerCase();
+        const bySpelling = new Map(), here = this.dirs.get(parent) || { files: [], dirs: [] };
+        for (const e of entries) { const k = fold(e.name); if (!bySpelling.has(k)) bySpelling.set(k, []); bySpelling.get(k).push(e); }
+        const wanted = new Set([...names].map(fold)), onDisk = new Set(entries.map(e => e.name));
+        for (const rel of [...here.files, ...here.dirs]) {
+          const name = rel.slice(rel.lastIndexOf('/') + 1);
+          if (wanted.has(fold(name)) && !onDisk.has(name)) for (const r of this._known(rel)) gone.add(r);
+        }
+        for (const name of names) {
+          const rel = parent ? parent + '/' + name : name;
+          const matches = bySpelling.get(fold(name)) || [];
+          if (!matches.length && name.includes('~')) return this._scanAll(false);   // a short Windows name ("REPORT~1.MD")
+          for (const e of matches) {
+            const at = parent ? parent + '/' + e.name : e.name, known = this._known(at);
+            if (this.isExcluded(at, e.isDirectory()) || !(e.isDirectory() || e.isFile())) { for (const r of known) gone.add(r); continue; }
+            if (e.isFile()) {
+              for (const r of known) if (r !== at) gone.add(r);     // was a folder
+              const st = await this._stat(at);
+              if (st) found.set(at, st); else if (known.includes(at)) gone.add(at);
+              continue;
+            }
+            // A folder: its files report their own changes, unless it has just appeared here.
+            if (known.length && !known.includes(at) && !deep(rel)) continue;
+            const below = new Map();
+            if (!await this._walk(at, below)) return this._scanAll(false);
+            for (const [r, st] of below) found.set(r, st);
+            for (const r of known) if (!below.has(r)) gone.add(r);
+          }
+        }
       }
-      n.title = meta.title; n.data = meta.data; n.tags = meta.tags;
+    }
+    for (const rel of found.keys()) gone.delete(rel);
+    if (snippets) await this._scanSnippets();
+    const named = new Set(list.map(rel => rel.normalize('NFC').toLowerCase()));   // somebody says these changed: read them, whatever their time says
+    return this._bring(found, [...gone], rel => named.has(rel.normalize('NFC').toLowerCase()));
+  }
+
+  // Read what is new or changed, then apply everything in one step. Returns how many files changed.
+  async _bring(found, gone, force) {
+    const changed = [];
+    for (const [rel, st] of found) {
+      const old = this.notes.get(rel) || this.files.get(rel);
+      if (force === true || (force && force(rel)) || !old || old.mtimeMs !== st.mtimeMs || old.size !== st.size) changed.push([rel, st]);
+    }
+    const fresh = [];
+    await inBatches(changed, 32, async ([rel, st]) => { fresh.push(await this._entry(rel, st)); });
+
+    const changes = [];
+    let touched = 0;
+    for (const next of fresh) {
+      const isNote = next.ext === NOTE_EXT, old = (isNote ? this.notes : this.files).get(next.rel);
+      if (!old || old.sig !== next.sig || old.mtimeMs !== next.mtimeMs || old.size !== next.size) touched++;
+      if (old && old.sig === next.sig) { old.mtimeMs = next.mtimeMs; old.size = next.size; continue; }   // only its text (or picture) changed
+      changes.push({ rel: next.rel, isNote, next });
+    }
+    for (const rel of gone) {
+      const isNote = this.notes.has(rel);
+      if (isNote || this.files.has(rel)) { changes.push({ rel, isNote, next: null }); touched++; }
+    }
+    if (touched) this.contentGen++;
+    const before = this.listHash;
+    if (changes.length) this._commit(changes);
+    if (changes.length || !this.indexGen) this.indexGen++;
+    if (this.listHash !== before && this.onChange) this.onChange();
+    return touched;
+  }
+
+  // One step, no waiting in it.
+  _commit(changes) {
+    for (const { rel, isNote, next } of changes) {
+      const old = (isNote ? this.notes : this.files).get(rel);
+      if (old && !next) this._unlist(old); else if (!old && next) this._list(next);
+      if (!this.access) continue;
+      for (const g of old && old.needs ? neededGroups(old.needs) : []) { const m = this.restricted.get(g); if (m) { m.delete(rel); if (!m.size) this.restricted.delete(g); } }
+      for (const g of next && next.needs ? neededGroups(next.needs) : []) { if (!this.restricted.has(g)) this.restricted.set(g, new Map()); this.restricted.get(g).set(rel, isNote); }
+    }
+    this._apply(changes);
+    // What everybody may see follows in the same step: a note that became private is gone from it now.
+    if (this._public) this._public._apply(changes.map(c => ({ ...c, next: c.next && !c.next.needs ? c.next : null })));
+  }
+  _list(entry) {
+    const dir = f => { let d = this.dirs.get(f); if (!d) this.dirs.set(f, d = { files: new Set(), dirs: new Set() }); return d; };
+    dir(entry.folder).files.add(entry.rel);
+    for (let f = entry.folder; f;) { const up = f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : ''; dir(up).dirs.add(f); f = up; }
+  }
+  _unlist(entry) {
+    const d = this.dirs.get(entry.folder); if (d) d.files.delete(entry.rel);
+    for (let f = entry.folder; f;) {
+      const here = this.dirs.get(f), up = f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : '';
+      if (here && (here.files.size || here.dirs.size)) break;
+      this.dirs.delete(f); const above = this.dirs.get(up); if (above) above.dirs.delete(f);
+      f = up;
+    }
+  }
+
+  // What is known about one file. `sig` stands for everything another page can show about it: when only the
+  // text of a note changes, it stays the same.
+  async _entry(rel, st) {
+    const name = rel.slice(rel.lastIndexOf('/') + 1), ext = path.extname(name).toLowerCase();
+    const n = { rel, abs: path.join(this.root, rel), base: path.basename(name, ext), name, ext, mtimeMs: st.mtimeMs, size: st.size, folder: rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '', sig: '', links: [] };
+    if (ext === NOTE_EXT) {
+      this.work.read++;
+      let data = {}, links = [], tags = [], access = null, head = '';
+      try {
+        const src = await fsp.readFile(n.abs, 'utf8');
+        const parsed = parseFrontmatter(src); data = parsed.data;
+        head = src.slice(0, src.length - parsed.body.length);
+        links = extractLinkTargets(parsed.body);
+        tags = extractTags(parsed.body, data);
+        access = this.access ? noteAccess(data, src) : null;
+      } catch { access = []; head = '\0unreadable'; /* keep defaults; readable by nobody on a site with access rules */ }
+      n.data = data; n.tags = tags; n.links = links; n.access = access;
+      n.title = frontmatterTitle(data.title, n.base);
       // An Excalidraw drawing note: embedded with ![[…]] and opened through the
       // viewer, but never a note in the navigation, search or graph.
-      n.drawing = /\.excalidraw$/i.test(n.base) || meta.data['excalidraw-plugin'] !== undefined;
-      n.unpublished = (this.excludeStatus.size > 0 && this.excludeStatus.has(String(meta.data.status)))
-        || (this.onlyPublished && meta.data.publish !== true)
-        || meta.data.publish === false;
+      n.drawing = /\.excalidraw$/i.test(n.base) || data['excalidraw-plugin'] !== undefined;
+      n.unpublished = (this.excludeStatus.size > 0 && this.excludeStatus.has(String(data.status)))
+        || (this.onlyPublished && data.publish !== true)
+        || data.publish === false;
       n.hidden = n.unpublished || n.drawing;
+      n.sig = crypto.createHash('sha1').update(JSON.stringify([head, links, tags, access])).digest('base64');
     }
-    for (const rel of this.metaCache.keys()) if (!notes.has(rel)) this.metaCache.delete(rel);
-    await this._scanSnippets();
-
-    const byBase = new Map(), fileByBase = new Map();
-    for (const n of notes.values()) { const k = n.base.toLowerCase(); if (!byBase.has(k)) byBase.set(k, []); byBase.get(k).push(n.rel); }
-    for (const f of files.values()) { const k = f.name.toLowerCase(); if (!fileByBase.has(k)) fileByBase.set(k, []); fileByBase.get(k).push(f.rel); }
-
-    const listHash = crypto.createHash('sha1').update([...notes.keys(), ...files.keys()].sort().join('\n')).digest('hex').slice(0, 12);
-    const changed = listHash !== this.listHash;
-    this.notes = notes; this.files = files; this.byBase = byBase; this.fileByBase = fileByBase;
-    this.listHash = listHash; this.tree = null;
-
-    // Backlinks: resolve every note's outgoing wikilinks now that the index is in place.
-    const backlinks = new Map(); const pairs = [];
-    for (const n of notes.values()) {
-      const seen = new Set();
-      for (const t of this.metaCache.get(n.rel).links) {
-        const target = this.resolveNote(t, n.rel);
-        if (!target || target === n.rel || seen.has(target)) continue;
-        seen.add(target);
-        if (!backlinks.has(target)) backlinks.set(target, []);
-        backlinks.get(target).push(n.rel); pairs.push(n.rel + '>' + target);
-      }
-    }
-    for (const list of backlinks.values()) list.sort((a, b) => collator.compare(a, b));
-    this.backlinks = backlinks;
-    this.linkHash = crypto.createHash('sha1').update(pairs.sort().join('\n')).digest('hex').slice(0, 12);
-    // Bumped on every scan, including one that only changed frontmatter (no file added or removed, so
-    // neither hash above moves). Derived indexes keyed on it - see graph.js viewsOf() - stay correct
-    // without rebuilding themselves per request.
-    this.indexGen = (this.indexGen || 0) + 1;
-    if (changed && this.onChange) this.onChange();
-    return this;
+    if (this.access) n.needs = needsOf(this.access, rel, n.access);   // null: everybody may read it
+    return n;
   }
 
   // Vault CSS snippets (.obsidian/snippets/*.css). By default the ones enabled
@@ -255,10 +380,10 @@ class Vault {
     // Heuristic only for real language codes (en, ar, pt-BR…), so "bilingual" notes are not paired.
     const isLangCode = l => /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(l);
     const myLang = String(n.data.lang || '');
-    if (isLangCode(myLang)) for (const t of this.metaCache.get(rel)?.links || []) {
+    if (isLangCode(myLang)) for (const t of n.links) {
       const target = this.resolveNote(t, rel); if (!target || target === rel) continue;
       const tn = this.notes.get(target); if (!tn || !tn.data.lang || !isLangCode(String(tn.data.lang)) || String(tn.data.lang) === myLang) continue;
-      const back = (this.metaCache.get(target)?.links || []).some(x => this.resolveNote(x, target) === rel);
+      const back = tn.links.some(x => this.resolveNote(x, target) === rel);
       if (back) add(target);
     }
     return [...out.values()].sort((a, b) => collator.compare(a.lang, b.lang));
@@ -283,10 +408,6 @@ class Vault {
     return first ? first.rel : null;
   }
 
-  visibleNotesSorted() {
-    return [...this.notes.values()].filter(n => !n.hidden).sort((a, b) => collator.compare(a.rel, b.rel));
-  }
-
   // Pick the best match among candidate relative paths: prefer the same folder
   // as the linking note, then the shortest path (Obsidian's rule).
   _best(cands, fromRel) {
@@ -295,7 +416,7 @@ class Vault {
     const fromDir = fromRel ? fromRel.slice(0, fromRel.lastIndexOf('/') + 1) : '';
     const same = cands.filter(c => c.startsWith(fromDir) && !c.slice(fromDir.length).includes('/'));
     if (same.length) return same[0];
-    return [...cands].sort((a, b) => a.length - b.length || collator.compare(a, b))[0];
+    return [...cands].sort((a, b) => a.length - b.length || byPath(a, b))[0];
   }
 
   resolveNote(target, fromRel) {
@@ -401,86 +522,94 @@ class Vault {
 
   // Backlinks and folder neighbours, for the page footer.
   backlinksOf(rel) { return (this.backlinks.get(rel) || []).map(r => this.notes.get(r)).filter(n => n && !n.hidden); }
-  neighbours(rel) {
-    const n = this.notes.get(rel); if (!n) return { prev: null, next: null };
-    // A folder note is the section's landing page, not a step inside it: its
-    // "next" would be its own first child, which reads as a loop.
-    if (this.folderOfNote(rel) !== null) return { prev: null, next: null };
-    const siblings = this.visibleNotesSorted()
-      .filter(x => x.folder === n.folder && this.folderOfNote(x.rel) === null)
-      .sort((a, b) => compareOrder(a.data && a.data.order, b.data && b.data.order, a.rel, b.rel));
-    const i = siblings.findIndex(x => x.rel === rel);
-    return { prev: i > 0 ? siblings[i - 1] : null, next: i >= 0 && i < siblings.length - 1 ? siblings[i + 1] : null };
-  }
-
-  // Navigation tree: folders first, `order:` then natural sort, hidden notes omitted.
-  // A folder note becomes the folder itself — its title names the folder, its
-  // `order:` places the folder, and it is not listed again inside it.
-  getTree() {
-    if (this.tree) return this.tree;
-    const mkFolder = (part, folderPath) => {
-      const noteRel = this.folderNoteRel(folderPath);
-      const note = noteRel ? this.notes.get(noteRel) : null;
-      // An explicit `folderNames` entry in the config beats the folder note's title.
-      const title = (this.folderNames && this.folderNames[part]) || (note && note.title) || folderTitle(part, this.folderNames);
-      return {
-        name: part, path: folderPath, title, folders: new Map(), notes: [],
-        rel: noteRel, url: noteRel ? this.folderUrl(folderPath) : null,
-        order: note && note.data ? note.data.order : undefined,
-      };
-    };
-    const root = { name: '', path: '', title: this.title, folders: new Map(), notes: [], rel: null, url: null };
-    const descend = folder => {
-      let node = root, sofar = '';
-      if (folder) for (const part of folder.split('/')) {
-        sofar = sofar ? `${sofar}/${part}` : part;
-        if (!node.folders.has(part)) node.folders.set(part, mkFolder(part, sofar));
-        node = node.folders.get(part);
-      }
-      return node;
-    };
-    for (const n of this.visibleNotesSorted()) {
-      if (this.folderOfNote(n.rel) !== null) continue;   // it *is* the folder
-      descend(n.folder).notes.push({ rel: n.rel, title: n.title, url: this.noteUrl(n.rel), lang: n.data.lang, order: n.data.order });
-    }
-    for (const b of this.bases()) {
-      descend(b.folder).notes.push({ rel: b.rel, title: b.base, url: this.fileUrl(b.rel), isBase: true });
-    }
-    const finish = node => {
-      node.folders = [...node.folders.values()]
-        .sort((a, b) => compareOrder(a.order, b.order, a.name, b.name))
-        .map(finish);
-      node.notes.sort((a, b) => compareOrder(a.order, b.order, a.rel, b.rel));
-      return node;
-    };
-    this.tree = finish(root);
-    return this.tree;
-  }
-
-  // The tree node for a folder path, or null when no such folder is served.
-  folderNode(folder) {
-    if (!folder) return this.getTree();
-    let node = this.getTree();
-    for (const part of folder.split('/')) {
-      node = (node.folders || []).find(f => f.name === part);
-      if (!node) return null;
-    }
-    return node;
-  }
-
-  // ---- watching -------------------------------------------------------------
+  // ---- the watchdog ---------------------------------------------------------
+  // The system says which file changed, and only that file is looked at. It can miss changes (network drives,
+  // some Docker mounts, a flood of changes), so a safety check compares all files from time to time: after one
+  // minute, then less and less often (every five minutes) as long as it finds nothing the watchdog missed. When
+  // it does find something, it goes back to once a minute. Set `rescanSeconds` on a site for a fixed time.
   watch() {
-    const schedule = () => { clearTimeout(this._rescanTimer); this._rescanTimer = setTimeout(() => this.scan().catch(() => {}), 400); };
+    this._openWatcher();
+    this._every = 60;
+    this._planCheck();
+  }
+  close() {
+    this._closed = true;
+    clearTimeout(this._checkTimer); clearTimeout(this._eventTimer);
+    for (const t of this._settling || []) clearTimeout(t);
+    if (this._watcher) this._watcher.close();
+    this._watcher = null;
+  }
+
+  _openWatcher() {
+    if (this._watcher) { try { this._watcher.close(); } catch { /* already gone */ } }
+    this._watcher = null;
     try {
-      this._watcher = fs.watch(this.root, { recursive: true }, schedule);
-      this._watcher.on('error', () => {});
+      this._watcher = fs.watch(this.root, { recursive: true }, (type, name) => this._heard(type, name));
+      this._watcher.on('error', () => { this._watcher = null; this._every = 60; this._planCheck(); });
     } catch (e) {
-      console.warn(`[${this.slug}] fs.watch unavailable (${e.message}); falling back to periodic rescans`);
+      if (!this._warned) console.warn(`[${this.slug}] fs.watch unavailable (${e.message}); checking all files every minute instead`);
+      this._warned = true;
     }
-    // Safety net for synced folders (Dropbox, network shares) where events can be missed.
-    this._interval = setInterval(schedule, 60_000);
-    if (this._interval.unref) this._interval.unref();
+  }
+
+  _heard(type, name) {
+    if (this._closed) return;
+    // No name: the system lost track of what changed.
+    const rel = name == null ? '' : toPosix(String(name));
+    if (rel) {
+      // Not part of the site: .git, .trash, a cache… Only Obsidian's CSS snippets matter.
+      if (rel.split('/').some(p => p.startsWith('.')) && !/^\.obsidian(\/snippets(\/|$)|\/appearance\.json$|$)/.test(rel)) return;
+      if (this.isExcluded(rel, false) && !rel.startsWith('.obsidian')) return;
+    }
+    this._lastEvent = Date.now();
+    this._pending.set(rel, this._pending.get(rel) || type === 'rename');
+    // The first change starts the clock and later ones do not reset it, so constant writing cannot hold it back.
+    if (!this._eventTimer) this._eventTimer = setTimeout(() => { this._eventTimer = null; this._handle().catch(e => { console.warn(`[${this.slug}] update failed: ${e.message}`); this.scan().catch(() => {}); }); }, 300);
+  }
+
+  async _handle() {
+    const heard = this._pending; this._pending = new Map();
+    const isNew = [...heard].filter(([rel, renamed]) => rel && renamed && !this.dirs.has(rel)).map(([rel]) => rel);
+    await this.update(heard.keys(), { deep: rel => heard.get(rel) === true });
+    // A folder that has just appeared may still be filling up, and on Linux its first files can come before its
+    // own watch. Look at it again a little later.
+    const folders = isNew.filter(rel => this.dirs.has(rel));
+    if (folders.length && !this._closed) {
+      this._settling = this._settling || new Set();
+      for (const ms of [2000, 10000]) {
+        const t = setTimeout(() => { this._settling.delete(t); this.update(folders, { deep: () => true }).catch(() => {}); }, ms);
+        if (t.unref) t.unref();
+        this._settling.add(t);
+      }
+    }
+  }
+
+  _planCheck() {
+    clearTimeout(this._checkTimer);
+    if (this._closed) return;
+    this._checkTimer = setTimeout(() => this._check(), (this.rescanSeconds || (this._watcher ? this._every : 60)) * 1000);
+    if (this._checkTimer.unref) this._checkTimer.unref();
+  }
+  async _check() {
+    let found = 0;
+    try { found = await this._run(() => this._scanAll(false)); } catch { /* next time */ }
+    const busy = this._pending.size || Date.now() - (this._lastEvent || 0) < 5000;   // the watchdog is on it already
+    if (found && !busy) {
+      this.work.missed += found;
+      this._every = 60;
+      this._openWatcher();   // it may be watching a folder that was replaced
+    } else {
+      this._every = Math.min(300, this._every * 2);
+      if (!this._watcher) this._openWatcher();
+    }
+    this._planCheck();
   }
 }
+
+async function inBatches(list, size, job) {
+  for (let i = 0; i < list.length; i += size) await Promise.all(list.slice(i, i + size).map(job));
+}
+// The groups to file something under: those of its shortest condition. Whoever may see it has one of them.
+function neededGroups(needs) { return needs.reduce((a, b) => (b.length < a.length ? b : a)); }
 
 module.exports = { Vault, parseFrontmatter, folderTitle, extractLinkTargets, extractTags, IMAGE_EXT, collator, compareOrder };

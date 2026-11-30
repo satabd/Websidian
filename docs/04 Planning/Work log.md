@@ -2,13 +2,128 @@
 title: Work log
 tags: [websidian, log]
 aliases: [Changelog]
-updated: 2026-11-18
+updated: 2026-11-29
 order: 5
 description: What changed each session, newest first
 ---
 # Work log
 
 Newest first. One entry per working session: what changed, what was learned, what is next.
+
+## 2026-11-29 (watchdog) — only changed files are processed
+
+- **Asked for:** "it is not logical to process whole site every time. We need dog watch on the vault and only updated files processed." This is now in [[Decisions]].
+- **Before:** there was already a watcher, but any change compared all files. Then the sign-in views were rebuilt, search rebuilt its whole index, and browsers downloaded the content list again. Adding a file made every saved page out of date. Ordinary pages also sorted all notes to find previous/next, and every page on Websidian's own site contained the whole menu.
+- **Changed:**
+  - **Index and watchdog** (`src/vaultindex.js`, `src/vault.js`): only the reported files are checked, and only the affected parts of the index change. A safety check finds missed changes, and `rescanSeconds` is now documented.
+  - **Sign-in views** (`src/access.js`): a shared public view, plus only the extra files each reader can see.
+  - **Saved pages** (`src/render.js`): each page records what it asked the vault, and is rendered again only if an answer changes.
+  - **Search** (`src/search.js`): only changed notes are read again. Searches share one update, and access is checked for every result.
+  - **Large sites:** above 500 notes, the kit (1.2.0) and Websidian's own menu load folders when they're opened. Lists are compressed. New: `_embed/folder`, `site.json?tree=auto`, `_nav`, `websidian:tree`.
+  - **The editor, agents and host helper** use the new updates. The design is in [[Architecture#Only what changed]].
+- **Result:** one added file now means 1 file checked, 0 full scans and 0 pages rendered again (with 1,000 or 1,500 pages already in memory). With 1,000 companies, 300 signed-in companies went from 11 to 5,354 pages a second. The first search went from 19 s to 1.5 s, and memory from 1,351 to 292 MB. Full table and limits: [[Known issues#Performance on large sites]].
+- **Bugs found while testing, all fixed:**
+  - **Upper and lower case on Windows:** changes reported with different capital letters were missed. Random changes compared with a calculation from scratch found this.
+  - **MiniSearch's automatic cleanup** crashed when notes were added during it. It's off now, and old words are removed at once.
+  - **`agents.test.js`** sometimes failed because it reused an old temporary file.
+- **Checked:**
+  - **Full test suite:** 13 complete runs on the final code (6 with `npm test`, 7 with the TAP report). **11 passed**: 440 pass, 0 fail, 1 skipped. In the other 2, one test file's process stopped before its tests ran, and every other test passed. The cause is unknown ([[Known issues#Development]]).
+  - 25 random sequences: 4,500 batches of changes, all correct. 16 protections were removed one at a time, and all 16 removals are now caught (two weren't at first).
+  - Chrome: 15 new checks on a 1,400-note site, plus the existing checks for starting, stopping and addresses (30), page styles, themes, demos and strict CSP. There were no page errors where they were recorded. Bootstrap's 12 px sideways overflow on the test page was already in the previous run.
+  - The host helper on all 7 server setups: 15 checks each.
+- **Learned:** after one file was added with 5,000 companies, 1,208 pages were rendered, and it looked like a bug. Running the same visits with no change showed it wasn't: memory keeps 2,000 pages, and the test visited 5,000. Photos at 658/s didn't repeat (6,100–6,600/s in later runs). Fast search numbers often came from reused answers, so new searches were measured separately.
+- **Not done:** Linux, Docker mounts and network drives; search in a worker thread; saving the index between starts. The cause of the test-process stops (exit code 0xC0000409) is still unknown ([[Known issues#Development]]). Nothing is on a live site.
+- **Next:** 14ab, 14z, 14o, 14w and 14y — [[Improvements backlog]]. Before going live, test the watchdog on the real server.
+
+## 2026-11-29 (load test) — do Markdown files slow a busy site down?
+
+- **Asked for:** whether Markdown files become slow or use too many resources on a busy site with many companies and topics, such as RumailaHub.
+- **Measured** 100, 1,000 and 5,000 companies from temporary files. No code was changed. These were the "before" numbers; the main 1,000 and 5,000 results are in [[Known issues#Performance on large sites]].
+- **Learned:**
+  - **Corrected later that day:** the load test opened only company main pages. Ordinary notes are much slower because of the previous/next links and, on Websidian's own site, the full menu ([[Known issues#Performance on large sites]]). Building the word index is only about 0.4 s of the first search; much of the rest is the disk copies. Lesson: test every kind of page, and time each step before naming a cause.
+  - Reading the files isn't the main bottleneck: rendered pages are reused. With 1,000 companies, the helper served about 2,400 full pages a second for 100 popular profiles.
+  - The slow parts work on the **whole site at once**: the kit's `site.json`, search, and a separate view for each signed-in company. ETags that change on every scan make it worse.
+- **Not measured:** CPU use, a database for comparison, Linux, network drives, or real traffic. At 5,000 companies, the test may not have picked up the edits before its search, so the time to rebuild search after an edit isn't reliable and isn't listed.
+- **Next:** fix ordinary pages, then the content list, search and sign-in views. All four were fixed later that day (entry above).
+
+## 2026-11-29 (later) — double review, themes, and fitting into any site
+
+- **Asked for:** a double review, smooth integration with any site, and (while working) optional themes that can be changed and can follow the main site.
+- **How:** two independent reviewers, for security and integration, read the code without seeing our conclusions. At the same time, the helper and kit were connected to real frameworks. The security review said **not ready to ship**. No visitor had been given another reader's page, but the problems below were real.
+- **Security fixes:**
+  - **Crashes:** one odd request or note could stop the whole server, partly in older code. Now `src/asyncsafe.js`, plain query values and checks on note values prevent this. A scan during requests could also crash it.
+  - **Scripts:** with raw HTML, a note could run code on the host page through a drawing's address or a custom element. A list template could also turn a value into code.
+  - **Rules:** `{constructor}` protected nothing, a captured folder called "Public" counted as the built-in group, and some broken `access:` lines made a note public.
+  - **Freezes:** several text patterns, the HTML cleaner and nested embeds could take seconds or minutes.
+  - **Leaks:** hidden names or hints came through links, headings, tables, `?raw`, search and page counts. Search could also show newly hidden text before the next scan.
+- **Kit:**
+  - Vaults and parts now start, stop and restart cleanly, and follow changed attributes.
+  - Opening a page doesn't change its address, and an outage doesn't remove server-built content.
+  - `Websidian.reset()` is for sign-in and sign-out.
+  - The kit's styles survive CSS resets. It reads `oklch()` colours, and has no inline styles in its HTML.
+- **Helper:** now `websidian-ssr.cjs`, for both `require` and `import`. It reads host HTML with a small parser instead of patterns. It fills each part from its own vault, passes forms to the host, reports mistakes, and handles outages and non-English addresses. `middleware()` now requires `base`.
+- **Themes:** `data-wsd-theme`, `<websidian-theme>` and `Websidian.setTheme()` ([[Fitting into any site#Themes]]). Demo: `themes.html`.
+- **Checked:**
+  - Full `npm test`: see the last line of this entry.
+  - 7 server setups with 15 checks each; 14 CSS combinations; React 18 StrictMode; strict CSP; 30 browser checks.
+  - Every demo again, the five-user table, and phone width.
+  - Seven new protections removed one at a time. Two weren't tested at first; now they are.
+- **Learned:**
+  - The earlier "17 of 17 pass" didn't mean it was safe: the tests only covered what we had thought of.
+  - Clearing a vault's parts also cleared separate notes. The React check caught it; our own browser checks hadn't.
+  - Chrome may hold back requests from pages that a test tool supplies to local servers. Serve test pages from a real server.
+- **Not done:** Firefox, Safari, screen readers, live sites, and real Next.js, Vue or WordPress apps. Nothing is committed.
+- **Next:** 14r–14v in the [[Improvements backlog]].
+- **Final test run:** the full suite passed three times in a row, each with 424 pass, 0 fail, 1 skipped. The first full run hit a port clash (14j), so each test file now has its own port range.
+
+## 2026-11-29 — page parts and page security: company profiles from folders
+
+- **Asked for:** vaults that can fill pages and parts of pages, with SEO, following the page's own security, using rumailahub.com as the example.
+- **Looked at rumailahub.com** (read only, signed in as its owner; nothing was changed). The newest company's projects, fleet and documents are empty, and a company page arrives with about 8 words of text. The page-by-page table is in [[Page parts and page security#Where it could help on rumailahub.com]].
+- **Page security** (`src/access.js`): `access` rules per folder, a reader identity the host proves with a secret, and a filtered view of the vault for each group set. Identity gives reading rights only, never the editor. Bad rules stop the server. `access:` in frontmatter can only narrow.
+- **Host side:** `connect()` in `integrations/ssr/websidian-ssr.cjs` adds `gateway`, `pages` and `enrich`. Cached answers are kept per group set, a refused answer isn't reused, and "not found" is never kept.
+- **Page parts:** `websidian-list`, `websidian-files`, `headless`, `./` paths, `optional`, `as="link"`. All are filled on the server too. `schema: Organization` and similar add structured data.
+- **Demo:** `demo/companies` (three invented companies) and `demo/embed/hub/` (directory, profiles, tender, workspace, five users).
+- **Fixed along the way:**
+  - Server-rendered pages skipped the kit's HTML cleaning, so a script in a trusted vault's raw HTML would have run on the host page (in the uncommitted 2026-11-18 work). Now `src/htmlsafe.js`.
+  - The kit's cleaner missed `srcdoc` and `java<tab>script:` links. This was in the committed kit.
+  - In `_embed`, a path such as `Company B/Services` could show another folder's `Services` note.
+  - A folder holding only its folder note was missing from every menu tree. This affected ordinary sites too.
+  - `$&` in a title or description changed the server-rendered page.
+- **Checked:**
+  - Full `npm test`: 395 pass, 0 fail, 1 skipped. `test/access.test.js` is new.
+  - Five protections removed one at a time: each makes a test fail ([[Testing#Page security]]).
+  - Playwright: the five users; sign-out with the page open (list empty, PDF 404); Arabic page right-to-left; phone width with no sideways scroll; JavaScript off; the older demos with no errors.
+  - Copied in a company while it ran: profile, directory card and sitemap entry appeared, and its lowercase `private` folder was closed.
+- **Learned:**
+  - The raw HTML showed all the company cards, but the browser showed only one. Check both.
+  - The first tests passed with the graph reset removed. Break a protection to see whether it is tested.
+- **Not done:** nothing is installed on a live site. The speed and memory with many companies haven't been measured. RumailaHub's backend and sign-in haven't been inspected.
+- **Next:** decide how RumailaHub's sign-in reaches the gateway, then try one real company with its permission. Also 14m–14q in the [[Improvements backlog]].
+
+## 2026-11-18 (evening) — search engines can read embedded vaults
+
+- **Why:** the kit draws guides in the browser, so the host page's first HTML had an empty box. `src/seo.js` already did sitemap, canonical and Open Graph, but only for Websidian's own pages, and its canonical sent search engines to Websidian instead of the host.
+- **`embed.publicBase`** (per site): the host URL the vault lives under. The sitemap and the canonical link on Websidian's own page now name host URLs; `noindex` notes leave the sitemap.
+- **`_embed/prerender?path=…`**: the page as the host shows it, with article links rewritten to host URLs (attachments stay on Websidian), `<head>` tags (canonical, description, Open Graph, `hreflang`, JSON-LD `Article` + `BreadcrumbList`, `noindex`), the page JSON for the kit, and the crumbs, cards, headings, backlinks and prev/next.
+- **`integrations/ssr/websidian-ssr.cjs`**: an Express/node:http middleware for the host. It fills the host's own template: article, head, `<title>` from `set-title`, `<html lang dir>`, breadcrumbs, TOC, backlinks, pager, `follow` cards and text fields. It also proxies `sitemap.xml`, returns a 404 with `noindex`, caches each answer for 15 s with ETag revalidation, and keeps serving the last good answer if Websidian goes down.
+- **Kit:** `<websidian-vault>` adopts a server-rendered `<article data-wsd-ssr>` and its JSON, so the first page needs no request of its own.
+- **Demo:** `http://127.0.0.1:8094/guides/…` is the RumailaHub mockup rendered on the server, with path routing.
+- **Checked:**
+  - Playwright with JavaScript off: full guide, TOC, related guides, cards, Arabic page in RTL, 404.
+  - With JavaScript on: only `site.json` is fetched on load; breadcrumbs, Back and EN ⇄ ع work.
+  - `test/embed-ssr.test.js` passes (7 tests); full `npm test` 376 pass, 0 fail.
+- **Learned:**
+  - Hash routing (`#/…`) can never be indexed, so SEO needs `routing="path"`.
+  - Before the script runs, kit text inside links takes the host's link colour.
+- **Next:** rendering for static hosts (14g), the navigation tree on the server (14k), PHP, Python and Next.js helpers (14l) — [[Improvements backlog]].
+
+## 2026-11-18 (later) — the embed kit on an existing site: RumailaHub mockup
+
+- Looked at rumailahub.com (a bilingual oil-and-gas community, a React single-page app with Guides, Glossary, HSE learning and Training) and built `demo/embed/rumailahub.html` in its look, with a sample vault `demo/rumaila` (four categories, an English/Arabic guide pair) — [[Embedding in your website#Worked example an existing site (RumailaHub)]].
+- **Kit fixes found on a real design:** a host's global `a { color }` turned card and tree text into link colour, so the script now records the host's text colour as `--wsd-ink` and the kit colours text inside its links itself; theme switches on `<html>`/`<body>` attributes or the system setting refresh the kit on their own (diagrams only redraw when light/dark actually flips); `<websidian-cards follow>` on a folder note now lists that folder; a card grid never exceeds its container (`min(card-min, 100%)`).
+- Checked in a browser: categories, a guide with *Last checked* from `embed.fields`, EN ⇄ ع to the translated guide with the page right-to-left, wiki theme switch without `refresh()`, all eight demo pages at 390 px. `test/embed.test.js` and the docs link check pass.
+- Not verified: anything on the live rumailahub.com — the snippet for its React app is a proposal.
 
 ## 2026-11-18 — the embed kit: a vault as the content of any web page
 

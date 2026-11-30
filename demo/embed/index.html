@@ -5,8 +5,8 @@
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Websidian embed · scenarios</title>
-<link rel="stylesheet" href="http://127.0.0.1:8093/_static/websidian-embed.css?v=6">
-<script src="http://127.0.0.1:8093/_static/websidian-embed.js?v=6" defer></script>
+<link rel="stylesheet" href="http://127.0.0.1:8093/_static/websidian-embed.css?v=14">
+<script src="http://127.0.0.1:8093/_static/websidian-embed.js?v=14" defer></script>
 <script src="switcher.js"></script>
 <style>
   :root { --ink: #111827; --soft: #6b7280; --line: #e5e7eb; --violet: #7c3aed; --wsd-accent: var(--violet); }
@@ -55,7 +55,7 @@
 </header>
 
 <div class="wrap">
-  <h2>Six scenarios, one vault format</h2>
+  <h2>Eight scenarios, one vault format</h2>
   <p class="sub">Each page is plain HTML with its own design. Open one and click around — every link, search result and heading comes from Markdown files.</p>
   <div class="grid">
     <a class="sc" href="docs.html"><div class="thumb" style="background:linear-gradient(135deg,#ede9fe,#fce7f3)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>1 · Product docs</h3><p>Marketing header with the vault's sections as tabs, a hero that follows the page, three sticky columns, a footer.</p><div class="tags"><span>nav tabs</span><span>hero fields</span><span>toc</span><span>backlinks</span></div></div></a>
@@ -64,6 +64,8 @@
     <a class="sc" href="help.html"><div class="thumb" style="background:linear-gradient(135deg,#1e3a8a,#7c3aed)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>4 · Help center</h3><p>Search-first hero, category cards on the home view, article view with "was this helpful?" and related articles.</p><div class="tags"><span>hero search</span><span>cards</span><span>two views</span></div></div></a>
     <a class="sc" href="landing.html"><div class="thumb" style="background:linear-gradient(135deg,#fbf6ef,#fed7aa)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>5 · Landing page snippets</h3><p>No reader at all: single notes and single sections (a diagram, glossary terms, a recipe table) inside a marketing page.</p><div class="tags"><span>websidian-note</span><span>sections</span></div></div></a>
     <a class="sc" href="reader.html"><div class="thumb" style="background:linear-gradient(135deg,#f6efe2,#e3d6bf)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>6 · Handbook reader</h3><p>A book: chapter drawer, reading progress, type size, paper / sepia / night. Uses <code>?chapter=</code> URLs instead of <code>#/</code>.</p><div class="tags"><span>query routing</span><span>themes</span></div></div></a>
+    <a class="sc" href="/companies/"><div class="thumb" style="background:linear-gradient(135deg,#dbeafe,#fde68a)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>7 · Company profiles</h3><p>Each company is a folder of notes and media. Private folders follow the site's own sign-in. Every page is ready for search engines.</p><div class="tags"><span>page security</span><span>list</span><span>files</span><span>SEO</span></div></div></a>
+    <a class="sc" href="themes.html"><div class="thumb" style="background:linear-gradient(135deg,#dbeafe,#0f172a 60%,#b03a12)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>8 · Themes</h3><p>The reader follows the site's own theme while it changes, or uses a ready-made one, or your brand. Readers can choose.</p><div class="tags"><span>match site</span><span>theme picker</span><span>dark</span></div></div></a>
   </div>
 
   <h2>Zero config: one tag</h2>
@@ -84,6 +86,7 @@
     <tr><td><code>websidian-cards</code></td><td>A folder as a card grid</td><td><code>folder</code> <code>show</code>=folders|notes <code>follow</code> <code>limit</code> <code>sort</code>=updated</td></tr>
     <tr><td><code>websidian-field</code></td><td>One value: title, description, any frontmatter key, minutes, words…</td><td><code>name</code> <code>as</code>=text|tags|img|background <code>fallback</code> <code>inherit</code></td></tr>
     <tr><td><code>websidian-progress</code>, <code>websidian-complete</code></td><td>Course progress, kept in the browser</td><td><code>mode</code>=bar|ring <code>folder</code> · <code>advance</code> <code>label</code></td></tr>
+    <tr><td><code>websidian-list</code>, <code>websidian-files</code></td><td>A folder's notes in your own markup; a folder's photos and documents</td><td><code>folder</code>="./Projects/" <code>sort</code>=-year <code>where</code> · <code>show</code>=media|documents <code>captions</code></td></tr>
     <tr><td><code>websidian-note</code></td><td>One note or one section, no routing</td><td><code>src</code> <code>path</code> <code>section</code> <code>shallow</code> <code>hide-title</code></td></tr>
   </table></div>
 </div>

@@ -121,7 +121,8 @@ test('exploreDocument: reach and views controls, the caption, and the R hotkey h
 // in a cheap 304. It must not re-sort the index and re-read frontmatter each time, and it must still
 // notice a frontmatter-only edit (which moves neither listHash nor linkHash).
 test('views are computed once per scan, and a frontmatter-only edit invalidates them', async () => {
-  await vault.scan(); // earlier tests leave the cache warm; start from a fresh generation
+  // Start cold: earlier tests have filled it, and a scan that finds nothing no longer throws it away.
+  vault._viewsCache = null;
   let sorts = 0;
   const real = vault.visibleNotesSorted.bind(vault);
   vault.visibleNotesSorted = () => { sorts++; return real(); };
@@ -131,6 +132,8 @@ test('views are computed once per scan, and a frontmatter-only edit invalidates 
     buildGraph(vault);
     buildGraph(vault, { rel: 'Tour.md', depth: 1 });
     assert.equal(sorts, 1, 'one scan of the index serves every request until the vault changes');
+    await vault.scan(); viewsHash(vault);
+    assert.equal(sorts, 1, 'a scan that finds nothing changes nothing');
 
     fs.writeFileSync(path.join(tmp.root, 'guide/Deploy.md'), '---\nviews: [onboarding]\n---\n# Deploy\n[[Start]]\n');
     await vault.scan();

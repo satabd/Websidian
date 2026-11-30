@@ -1,7 +1,7 @@
 ---
 title: Testing
 tags: [websidian, internals]
-updated: 2026-11-18
+updated: 2026-11-29
 order: 4
 description: Running and extending the suite
 ---
@@ -33,6 +33,7 @@ OpenClaw plugin: part of `npm test` (`integrations/openclaw/websidian/test/*.tes
 | `test/graph.test.js`, `graph-ui.test.js` | Graph data and layout |
 | `test/vault.test.js` | Index and link resolution |
 | `test/cache.test.js` | Both cache layers |
+| `test/incremental.test.js` | Only changed files are processed — [[#Only changed files]] |
 | `test/hardening.test.js` | Auth, rate limits, SEO, webhook signatures, search |
 | `test/untrusted.test.js` | `untrusted` sites: no raw HTML, CSP, attachment allowlist, snippets default |
 | `test/agents.test.js` | The agent panel: each backend's argv and parser against what the real CLIs print, per-agent config, skills, the context sent once, diffs, and the HTTP flow (session reuse, edit + revert, a write in Review, failures, safe rendering) against `test/fake-agent.js` — [[Agents in the editor]] |
@@ -45,12 +46,59 @@ OpenClaw plugin: part of `npm test` (`integrations/openclaw/websidian/test/*.tes
 | `test/hermes-install.test.js` | The *installed* layout (a copy, as `deploy/install-local.*` makes it): `/_health`, untrusted CSP + `nosniff`, every `/_static` and `/_vendor` asset resolving |
 | `test/docs-links.test.js` | This vault: every `[[wikilink]]` and embed resolves, every note has `title`/`tags`/`updated` |
 
-## Manual checks in a browser
-Unit tests do not cover clicking and typing in widgets. Before calling an editor change done, check on a **copy of a real vault** (not only the demo), with real mouse and keyboard input:
-- [ ] long table with bold first column: click, type, `Tab`, `Esc`
+## Page security
+`test/access.test.js` starts a real Websidian and a real host with its own cookie sign-in (ports 26400–27599). It tests two companies as several users, interleaved, and looks for leaks in pages, raw files, search, graph, backlinks, embedded notes, tables, sitemap, file lists, ETags and the helper's cache. It also covers forged identities, odd paths, the editor, hostile HTML and refused sessions.
+
+> [!tip] After changing `src/access.js` or `src/vaultindex.js`, break it on purpose
+> On 2026-11-29 five protections were removed one at a time: the graph reset, the rescan override, the check on fresh frontmatter, ignoring upper and lower case, and the per-reader cache. The first version of the tests **missed the graph reset**. A direct test was added, and now each of the five makes at least one test fail. A green run alone doesn't show that a protection is tested.
+
+In the browser: `npm run demo:embed`, then <http://127.0.0.1:8094/companies/>. Switch users in the top bar, and compare with the table in [[Page parts and page security#Who sees what]]. Also try it with JavaScript off, after signing out with the page open, and after copying in a company folder.
+
+**Ports:** every test file that starts a server has its own range, so files running at the same time can't clash. Give a new file a range that no other file uses (`grep -rn "Math.random() \*" test`).
+
+## Only changed files
+`test/incremental.test.js` (ports 29000–29399) asks two questions:
+
+- **Is the result right?** It makes random changes (edits, moves, deletions, upper and lower case, access) and compares the index, the public view and the signed-in views with a separate calculation **from scratch**. A failure prints its seed. To repeat it in PowerShell:
+
+```powershell
+$env:SEED=123; node --test test/incremental.test.js; Remove-Item Env:SEED
+```
+
+- **Is it only the necessary work?** It counts files checked, full scans and pages rendered again. It also covers the watchdog, the safety check, search during constant changes, and large-site data over HTTP.
+
+On 2026-11-29, the random changes found a real bug: Windows can report a path with different capital letters, and 21 of 25 sequences failed. After the fix, all 25 passed: 4,500 batches of changes, with the vault, the public view and four signed-in views compared each time. Then 16 protections were removed one at a time. **Two removals weren't caught at first**, so tests were added. Now all 16 are caught.
+
+> [!tip] Compare with a different method
+> Test data can hide bugs too. One test used made-up words so similar that typo-tolerant search matched the wrong ones. Measurements can also be misread: 1,208 pages looked like they were rendered because of one added file. They were the normal cost of visiting 5,000 pages when memory keeps 2,000. **Always run the same test with no change, then compare.**
+
+**Large-site browser check** (a temporary script, not in the project: [[Improvements backlog]], 14y). On 2026-11-29, 15 checks passed in Chrome with no page errors, on 1,400 notes:
+- **Kit:** folders that load when opened, remembered open folders, direct links, parts that load everything, failed and refused requests, sign-out with private folders.
+- **Websidian's own menu:** lists over 200 items, shell mode, no JavaScript, and a new note appearing.
+
+## The run that stops without a reason
+See [[Known issues#Development]]. To keep the full output if it happens again (the reporter option must come before the file names, or Node ignores it):
+
+```powershell
+node --test --test-reporter=tap "test/**/*.test.js" *> test-run.txt
+```
+
+## Reviews and attacks
+- `test/robust.test.js` (ports 28200–28799) repeats the attacks from the 2026-11-29 security review: crashing requests and notes, scans during requests, slow text (3 s limit for each input), huge embeds, and traces of hidden files.
+- `test/embed-host.test.js` runs the host helper against a stand-in server that can fail or hang. It covers unusual HTML, several vaults, non-English addresses, wrong settings, outages and ES modules.
+- **Not in `npm test`:** the framework checks in [[Fitting into any site#What was tested]]. They used temporary installs of the frameworks and Chrome, and aren't stored in the project ([[Improvements backlog]], 14r).
+
+> [!tip] Read what your tests expect
+> On 2026-11-29 a new test *expected* a note's value to become a `<script>` tag: its expected value was built in such a complicated way that nobody noticed. Write expected values out in full. Removing each new protection on purpose also found two that nothing tested.
+
 ## The embed kit in a browser
 `npm run demo:embed` starts Websidian on 8093 and the six host pages on 8094 — a different origin, so CORS is exercised as on a real site. Bump the `?v=` on the kit's URLs in `demo/embed/*.html` after changing `public/websidian-embed.*`: `/_static/` is cached as immutable. Check each page at desktop and phone width (`document.documentElement.scrollWidth` must not exceed the window), a deep link with a `#heading`, search with `/` and Ctrl+K, and the console of a **fresh** browser profile (an old one may hold font responses cached before a CORS change) — [[Embedding in your website]].
 
+Server-side rendering: open `http://127.0.0.1:8094/guides/…` once with JavaScript turned off (a Playwright context with `javaScriptEnabled: false`) — the guide, TOC, related guides and cards must be there — and once with it on, watching the network: the first load asks for `_embed/site.json` only, never `_embed/page` for the page already rendered. `test/embed-ssr.test.js` covers the endpoint, the sitemap and the helper.
+
+## Manual checks in a browser
+Unit tests do not cover clicking and typing in widgets. Before calling an editor change done, check on a **copy of a real vault** (not only the demo), with real mouse and keyboard input:
+- [ ] long table with bold first column: click, type, `Tab`, `Esc`
 - [ ] Properties: change text, add and remove a tag
 - [ ] plain click on a link edits it; `Ctrl`+click follows
 - [ ] an Arabic note: lines run right to left

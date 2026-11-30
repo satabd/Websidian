@@ -1,7 +1,7 @@
 ---
 title: Decisions
 tags: [websidian, internals, decisions]
-updated: 2026-09-23
+updated: 2026-11-29
 order: 5
 description: The choices we made, and why
 ---
@@ -9,6 +9,7 @@ description: The choices we made, and why
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-11-29 | **A watchdog on the vault, and only changed files are processed** (confirmed by the user) | "It is not logical to process the whole site every time." An edit used to rebuild the index, the sign-in views, search and the content list. Now only the changed note and what depends on it are updated. Comparing all files is only a safety check, for changes the watchdog misses — [[Architecture#Only what changed]] |
 | early | **Dynamic server, not a static generator** | Changes are live on save; no rebuilds; drafts and auth are trivial |
 | early | **Public site and editor are separate surfaces** | The same server is a public website and a private team editor; editor URLs do not exist unless configured |
 | 2026-09-11 | **Emit Obsidian's DOM and class names** | Obsidian themes and CSS snippets work unchanged; decide before more custom CSS accumulates |
@@ -25,7 +26,7 @@ description: The choices we made, and why
 | 2026-09-16 | **The shipped example config serves `docs/`** | A fresh clone runs `npm start` and reads the documentation through Websidian itself |
 | 2026-09-16 | **Long-form planning lives in the vault, not in root Markdown files** | `ROADMAP.md` was 13 KB the website could not serve; it is now a pointer to [[Roadmap]] and [[Scope and positioning]] |
 | 2026-09-20 | **A guard that cannot simulate a write refuses on the strict reading** | When a multi-edit call cannot be replayed exactly (an `oldText` missing or already consumed), the edits are scanned joined *and* glued together rather than one by one. It can refuse a harmless edit; the alternative let a `<script>` through in two halves — [[OpenClaw plugin]] |
-| 2026-09-20 | **Derived indexes are memoised per vault scan (`indexGen`), never per request** | The graph ETag has to notice a frontmatter-only edit, which moves neither the file-list nor the link hash. Keying on a counter that every `scan()` bumps keeps that property and costs one rebuild per change instead of one per request — [[Graph and Explore]] |
+| 2026-09-20 | **Derived indexes are remembered until the index changes (`indexGen`), not worked out for each request** (updated 2026-11-29) | The graph ETag has to notice a frontmatter-only edit, which changes neither the file list nor the links. Until 2026-11-29, every `scan()` raised the counter. Now it goes up only when something other pages can show has changed, including frontmatter. A check that finds nothing rebuilds nothing — [[Graph and Explore]] |
 | 2026-09-21 | **The Memory surface is a sibling route (`/plugins/websidian-memory`), not a child of the stand-alone one** | OpenClaw refuses two plugin routes whose prefixes overlap ("http route overlap rejected"), and the stand-alone prefix route claims everything below it. Moving the stand-alone pages instead would have broken a URL people already use — [[OpenClaw plugin#The Memory page]] |
 | 2026-09-21 | **A Gateway-authenticated request mints the plugin's existing session cookie, rather than adding a second credential** | OpenClaw has already said who the operator is; minting the same signed cookie a successful sign-in mints lets the notes open through the existing, tested proxy with no second sign-in and no new code path. It is the one-login decision of 2026-09-16 applied to OpenClaw's login |
 | 2026-09-21 | **Shell mode is a third layout mode, not a second product** | An application embedding Websidian wants the reading experience minus the chrome it already draws. Making that a mode of the same page keeps one renderer, one set of links and one set of tests; `?embed=1` stays what it was — [[Embedding in your website]] |

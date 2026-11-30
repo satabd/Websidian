@@ -2,7 +2,7 @@
 title: Start Here
 tags: [websidian, moc]
 aliases: [Home, Websidian docs]
-updated: 2026-09-16
+updated: 2026-11-29
 order: 1
 views:
   - id: run-it
@@ -87,5 +87,7 @@ This vault is written while the project is built, not afterwards. Three notes ex
 | [[Configuration]] | | | |
 | [[URLs and endpoints]] | | | |
 | [[Embedding in your website]] | | | |
+| [[Page parts and page security]] | | | |
+| [[Fitting into any site]] | | | |
 | [[Deploying]] | | | |
 | [[Hermes plugin]] | | | |

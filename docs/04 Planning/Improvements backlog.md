@@ -2,7 +2,7 @@
 title: Improvements backlog
 tags: [websidian, planning]
 aliases: [Suggestions, Backlog]
-updated: 2026-11-18
+updated: 2026-11-29
 order: 3
 description: Suggestions ranked by value for effort
 ---
@@ -33,10 +33,25 @@ Suggestions ranked by value for effort. **P1** = next, **P2** = soon, **P3** = l
 | 14d | Stream the writing-help result into the editor instead of applying it at the end | A long rewrite currently looks like a pause ([[Writing help]]) |
 | 14e | Show the writing-help result as a diff with accept/reject, rather than replacing and relying on `Ctrl+Z` | Safer on a long selection |
 | 14f | **Embed kit: progress on the server** — an optional `_embed/progress` endpoint for signed-in readers, so a course follows the learner across devices | Training material is often started on a phone and finished on a desktop ([[Known issues]]) |
-| 14g | **Embed kit: a server-side include helper** — `<websidian-vault>` that adopts a pre-rendered `<article>` already in the page (from `format=html`) instead of fetching it | Search engines and first paint without a second request |
+| 14g | **Embed kit: rendering for static hosts** — Websidian serves the host's own page template at the host's URLs (`embed.shell: "guides.html"`), so a site of plain HTML files gets indexable guides behind a reverse proxy, without a Node server of its own | Server-side rendering today needs the host to run the helper ([[Known issues]]) |
+| 14k | **Embed SSR: the navigation tree and tabs on the server** — render `<websidian-nav>` from `site.json` in the helper, and keep the server's article instead of redrawing it | Crawlers get the full menu; no redraw of images and diagrams on load |
+| 14l | **Embed SSR helpers for PHP and Python**, and a Next.js App Router example in `integrations/ssr/` | Most host sites are not Express |
+| 14m | **Page security without Node** — signed, short-lived reader tokens, so PHP, Python or a static front end can say who is reading | Today it needs the Node gateway |
+| 14n | **Drawings through the gateway** — pass on the Excalidraw viewer safely | They don't show on pages that use `connect()` |
+| 14z | **Search in a worker thread** — build and run searches away from the main CPU core | New searches and page requests share one core: about 110–130 different questions a second with 5,000 companies ([[Known issues#Performance on large sites]]) |
+| 14o | **Save the index between starts** — keep what was read from each note, and after a restart read only the notes that changed. On sites with `access`, decide first how to protect it | Start-up takes 14.7 s with 5,000 companies |
+| 14w | **Test the watchdog on Linux, Docker mounts and network drives** | Only tested on Windows, on a local disk |
+| 14ab | **Find out why a test process sometimes stops** (0xC0000409) — repeat the full suite on an LTS version of Node and on Linux, with Windows crash dumps turned on | The cause is unknown, so a running server might be affected too ([[Known issues#Development]]) |
+| 14y | **Keep the load test and the large-site browser check** — add both as optional commands, so each change can be compared | They ran from temporary files on 2026-11-29 |
+| 14p | **Company editing** — let a company edit only its own folder, with a review step before publishing | Profiles are copied in by staff today |
+| 14q | **Check a company folder** — list missing fields, broken links and expired dates before it goes live | Mistakes show up only on the page |
+| 14r | **Browser tests in the project** — keep the 30 browser checks and the framework pages as an optional test command | They were run from temporary files on 2026-11-29 |
+| 14s | **Firefox, Safari and screen readers** for the embed kit | Only Chrome has been tested |
+| 14t | **Next.js, Vue and WordPress examples**, and TypeScript types for the helper | Not tested on a real app |
+| 14u | **Theme colours in diagrams** — pass the theme to Mermaid and framed drawings | Diagrams are only light or dark |
+| 14v | **A search index for each group set** on sites with access rules | Search order still depends a little on hidden notes |
 | 14h | **Embed kit: versioned asset URLs** — print the kit's URL with a content hash (or serve `/_static/` without `immutable` for the kit) | Hosts forget `?v=`, and readers keep an old kit for a week |
 | 14i | **Embed kit: more parts** — `<websidian-graph>` (local graph), `<websidian-tags>` (tag cloud → filtered cards), `<websidian-recent>` (latest `updated:` notes as a changelog), and quiz scoring for `[!question]` callouts | Wikis and courses ask for these next |
-| 14j | **Tests: one port each** — give every server test file its own range, or listen on port 0 and read the port back | Full `npm test` can fail under load ([[Known issues]]) |
 | 14c | **Package the Hermes plugin for `hermes plugins install`** — a standalone plugin repository, or a root manifest that points at the nested one | Today the only routes are `deploy/install-local.sh` / `.ps1`, the container script, or copying a subfolder by hand ([[Hermes plugin]]) |
 
 ## P3 — later

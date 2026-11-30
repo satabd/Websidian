@@ -90,13 +90,13 @@ test('runCommand captures output and failure', async () => {
   assert.equal(bad.ok, false); assert.equal(bad.code, 3);
 });
 
-test('search index: fuzzy, prefix, title boost, highlighted snippet, rebuild on change', async () => {
+test('search index: fuzzy, prefix, title boost, highlighted snippet, only changed notes are read again', async () => {
   const notes = [
-    { rel: 'a.md', title: 'Insurance Claims', folder: '', mtimeMs: 1, size: 1, data: {} },
-    { rel: 'b.md', title: 'Pharmacy', folder: 'x', mtimeMs: 1, size: 1, data: { aliases: ['Dispensing'] } },
+    { rel: 'a.md', title: 'Insurance Claims', folder: '', mtimeMs: 1, size: 1, sig: 'a', data: {} },
+    { rel: 'b.md', title: 'Pharmacy', folder: 'x', mtimeMs: 1, size: 1, sig: 'b', data: { aliases: ['Dispensing'] } },
   ];
   const texts = { 'a.md': 'How claims are submitted to the insurer.', 'b.md': 'The pharmacist dispenses medication and files an insurance claim for it.' };
-  const vault = { slug: 's', listHash: 'h', visibleNotesSorted: () => notes };
+  const vault = { slug: 's', contentGen: 1, notes: new Map(notes.map(n => [n.rel, n])), note: rel => vault.notes.get(rel) || null };
   const idx = new SearchIndex();
   const ms = await idx.ensure(vault, async (v, rel) => ({ text: texts[rel] }));
   let hits = idx.query(ms, 'insurance claim');
@@ -106,9 +106,15 @@ test('search index: fuzzy, prefix, title boost, highlighted snippet, rebuild on 
   assert.equal(idx.query(ms, 'pharmasist').length, 1, 'fuzzy');
   assert.equal(idx.query(ms, 'dispens')[0].rel, 'b.md', 'prefix + alias');
   assert.equal(await idx.ensure(vault, async () => { throw new Error('should not rebuild'); }), ms, 'same version reuses index');
-  notes[0].mtimeMs = 2;
-  const ms2 = await idx.ensure(vault, async (v, rel) => ({ text: texts[rel] }));
-  assert.notEqual(ms2, ms, 'changed stamp rebuilds');
+  notes[0].mtimeMs = 2; vault.contentGen = 2; texts['a.md'] = 'Now about zeppelins.';
+  const read = [];
+  const ms2 = await idx.ensure(vault, async (v, rel) => { read.push(rel); return { text: texts[rel] }; });
+  assert.deepEqual(read, ['a.md'], 'only the changed note is read');
+  assert.equal(idx.query(ms2, 'zeppelins')[0].rel, 'a.md');
+  assert.equal(idx.query(ms2, 'submitted').length, 0, 'its old text is gone');
+  vault.notes.delete('b.md'); vault.contentGen = 3;
+  const ms3 = await idx.ensure(vault, async () => { throw new Error('nothing to read'); });
+  assert.equal(idx.query(ms3, 'pharmacy').length, 0, 'a removed note is gone');
   assert.equal(snippet('a <b> c', ['b']), 'a &lt;<mark>b</mark>&gt; c');
 });
 

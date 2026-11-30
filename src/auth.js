@@ -18,7 +18,7 @@ function cookieName(slug) { return 'websidian_' + slug.replace(/[^a-z0-9]/gi, '_
 
 function parseCookies(header) {
   const out = {};
-  for (const part of String(header || '').split(';')) { const i = part.indexOf('='); if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); }
+  for (const part of String(header || '').split(';')) { const i = part.indexOf('='); if (i > 0) { const v = part.slice(i + 1).trim(); try { out[part.slice(0, i).trim()] = decodeURIComponent(v); } catch { out[part.slice(0, i).trim()] = v; } } }
   return out;
 }
 
@@ -31,6 +31,8 @@ function enforce(vault, req, res, limiter) {
   if (!auth || (!auth.users && !auth.token)) return null;
   // Signed in by a trusted reverse proxy (see proxyauth.js): no Basic auth or token needed.
   if (req.proxyUser) return null;
+  // Signed in on the site that embeds this one (see access.js): that site checked the reader.
+  if (req.viewer && req.viewer.user !== null) return null;
 
   if (auth.token) {
     const q = req.query.token;

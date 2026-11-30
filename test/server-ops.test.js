@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { makeVault, FIXTURE } = require('./helpers');
 
-const PORT = 19080 + Math.floor(Math.random() * 1000);
+const PORT = 38500 + Math.floor(Math.random() * 400);
 let tmp, proc, logLines = '';
 const url = p => `http://127.0.0.1:${PORT}${p}`;
 const get = (p, headers = {}) => fetch(url(p), { headers, redirect: 'manual' });
