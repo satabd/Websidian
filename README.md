@@ -71,7 +71,7 @@ The same agent-oriented design is used for Hermes integration, protected instruc
 
 ## Quick start
 
-Requires **Node.js 20 or later**.
+Requires **Node.js 20 or later**. On Windows ARM64, don't use Node 25.1.0: it sometimes stops by itself, even without Websidian.
 
 ```bash
 git clone https://github.com/satabd/Websidian.git

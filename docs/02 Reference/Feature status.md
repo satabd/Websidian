@@ -1,7 +1,7 @@
 ---
 title: Feature status
 tags: [websidian, reference, status]
-updated: 2026-11-29
+updated: 2026-12-01
 order: 1
 description: Done, partial, in progress, missing
 ---
@@ -29,8 +29,11 @@ description: Done, partial, in progress, missing
 | **Page security: per-reader access** — `access` rules, reader identity from the host, filtered views, and `connect()` (gateway, pages, enrich) | ✅ 2026-11-29, browser-tested as five users on sample companies. Not installed on a live site | [[Page parts and page security#Page security]] |
 | **Themes for embedded content** — `data-wsd-theme` (`host` follows the main site, five ready-made themes, your own), `<websidian-theme>` picker, `Websidian.setTheme()` | ✅ 2026-11-29, browser-tested with real CSS frameworks | [[Fitting into any site#Themes]] |
 | **Fits into other sites** — 7 server setups, 7 kinds of page styles, React 18, strict CSP; clean start, stop and restart; `Websidian.reset()`; a real HTML reader for host templates | ✅ 2026-11-29 on local test sites. Chrome only, no live site | [[Fitting into any site]] |
-| **Only changed files are processed** — a watchdog on the vault; the index, views, saved pages and search update only what changed; a safety check for anything it misses | ✅ 2026-11-29, tested on Windows on a local disk. Linux, Docker mounts and network drives not tested | [[Architecture#Only what changed]] |
-| **Large sites** (above 500 notes): the kit and Websidian's own menu load folders when they are opened; compressed lists; signed-in views that hold only each reader's extra files | ✅ 2026-11-29, 15 browser checks in Chrome on 1,400 notes; load-tested with 1,000 and 5,000 companies. Not on a live site | [[Embedding in your website#Large sites]], [[Known issues#Performance on large sites]] |
+| **Only changed files are processed** — a watchdog on the vault; the index, views, saved pages and search update only what changed; a safety check for anything it misses | ✅ 2026-12-01, tested on local Windows and Linux disks. A Windows folder in Docker reports nothing, so it's checked every minute. Real network drives not tested | [[Architecture#Only what changed]] |
+| **Search of large sites in a worker thread** (from 1,000 notes) — pages stay fast while people search | ✅ 2026-12-01, the same answers as without it for 4 kinds of readers; 13 deliberate breaks caught. Not on a live site | [[Architecture#Search in a worker thread]] |
+| **Saved index** — a restart reads only the notes that changed; off on sites with `access` unless asked for | ✅ 2026-12-01, 13 deliberate breaks caught; Windows and Linux. Not on a live site | [[Architecture#The saved index]] |
+| **Check company folders** (`npm run check`) — missing properties, broken or private links, dates that ran out | ✅ 2026-12-01, on the three demo companies. It only reads | [[Page parts and page security#Check a folder before it goes live]] |
+| **Large sites** (above 500 notes): the kit and Websidian's own menu load folders when they are opened; compressed lists; signed-in views that hold only each reader's extra files | ✅ 2026-12-01, 22 checks (with the keyboard) in Chrome, Firefox and WebKit on 1,400 notes; load-tested with 1,000 and 5,000 companies. Not on a live site | [[Embedding in your website#Large sites]], [[Known issues#Performance on large sites]] |
 | Embed kit: progress shared across devices | ⬜ | Progress lives in the reader's browser — [[Improvements backlog]] |
 | Agent panel for readers (`"agents": "readers"`, `<site>/_ask/`): Review only, for users signed in by the trusted proxy — used beside notes in the Hermes tab (Hermes first, Claude Code, Codex) | 🟡 | Browser-tested 2026-09-23 in a throw-away Hermes dashboard: real Claude Code and Hermes turns, a follow-up from the same conversation, on a read-only vault; server tests for the door. **Deployed to `hermes01` 2026-09-23** (all three agents found, Review only, OAuth only for Claude Code and Codex); a live answer there waits on sign-ins and quota — [[Known issues]], [[Hermes plugin#Asking an agent]] |
 | Shell mode: host palette (`websidian:palette`) and `&flow=1` (the page is as tall as its content and scrolls with the host) | ✅ | Browser-tested in the Hermes tab 2026-09-23: palette on notes, graph; flow on notes and the tree, links keep `flow=1`, heights follow the note — [[Embedding in your website#Inside another application shell mode]] |

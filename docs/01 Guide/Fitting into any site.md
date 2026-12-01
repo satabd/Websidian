@@ -1,7 +1,7 @@
 ---
 title: Fitting into any site
 tags: [websidian, guide, embed, themes]
-updated: 2026-11-29
+updated: 2026-12-01
 order: 13
 description: Themes that follow the main site, and how to set up the embed kit on each kind of site, with the mistakes to avoid
 ---
@@ -23,7 +23,12 @@ description: Themes that follow the main site, and how to set up the embed kit o
 | React 18.3 | StrictMode, remounting, changed attributes | Works, no errors |
 | Strict CSP | `script-src 'self'; style-src 'self'` through the gateway | The kit causes no messages. Mermaid's own inline styles are refused, but the test diagram still appeared |
 
-**Not tested:** Firefox, Safari, screen readers, a real Next.js, Vue, Angular, Svelte, Turbo or htmx app, a live WordPress site, and any live site.
+The checks above ran in Chrome only. On 2026-12-01, the 22 large-site and keyboard checks also passed in Firefox 146 and WebKit 26, Safari's engine ([[Testing]]).
+
+> [!warning] Replace an older copy of the helper
+> In Node 24.22.1, copies of `websidian-ssr.cjs` from before 2026-12-01 can stop the host's whole process while a visitor downloads slowly ([[Known issues#Development]]).
+
+**Not tested:** Safari itself, real screen readers, a real Next.js, Vue, Angular, Svelte, Turbo or htmx app, a live WordPress site, and any live site.
 
 ## Themes
 

@@ -20,6 +20,7 @@ const { RenderCache } = require('./cache');
 const { enforce } = require('./auth');
 const { RateLimiter } = require('./ratelimit');
 const { SearchIndex } = require('./search');
+const { IndexStore } = require('./indexstore');
 const { renderBase } = require('./bases');
 const { sectionPage, sectionAppendix } = require('./sections');
 const seo = require('./seo');
@@ -73,7 +74,7 @@ const bySlug = new Map(vaults.map(v => [v.slug, v]));
 // The site a request reads: on a site with `access` rules, only what this reader may see (access.js).
 // Everything that shows vault content must use this, never bySlug directly.
 const siteFor = req => { const v = bySlug.get(req.params.site); return v ? viewFor(v, req.viewer) : undefined; };
-const searchIndex = new SearchIndex();
+const searchIndex = new SearchIndex({ workerFrom: config.searchWorker === false ? Infinity : Number(config.searchWorker) > 0 ? Number(config.searchWorker) : 1000 });
 const searchLimiter = new RateLimiter({ limit: (config.rateLimit && config.rateLimit.search) || 60, windowMs: 60_000 });
 const proxyAuth = resolveProxyAuth(config.proxyAuth, msg => console.warn('warning: ' + msg));
 const assist = resolveAssist(config, msg => console.warn('warning: ' + msg));
@@ -274,8 +275,7 @@ r.get('/:site/_search', searchLimiter.middleware(), async (req, res, next) => {
   const q = String(req.query.q || '').trim().slice(0, 120);
   if (q.length < 2) return res.json([]);
   try {
-    const ms = await searchIndex.ensure(bySlug.get(vault.slug), (v, rel) => renderer.readText(v, rel));
-    const hits = searchIndex.find(ms, vault, q, { limit: Math.min(50, Number(req.query.limit) || 25) });
+    const hits = await searchIndex.search(bySlug.get(vault.slug), vault, q, { limit: Math.min(50, Number(req.query.limit) || 25), readText: (v, rel) => renderer.readText(v, rel) });
     // The score depends on every note, so with access rules it would say something about the hidden ones.
     res.json(hits.map(({ score, ...h }) => ({ ...h, ...(vault.access ? {} : { score }), url: vault.noteUrl(h.rel), folder: h.folder })));
   } catch (e) { console.error('search failed:', e); res.status(500).json({ error: 'search failed' }); }
@@ -424,6 +424,17 @@ process.on('unhandledRejection', e => console.error('unhandled rejection:', e));
 (async () => {
   for (const v of vaults) {
     if (!fs.existsSync(v.root)) { console.error(`[${v.slug}] vault folder not found: ${v.root}`); process.exit(1); }
+    // What was read from each note is saved, so the next start is quicker. Not on a site with access rules, unless
+    // its owner asks for it: it holds the titles and properties of private notes.
+    const keepIndex = v.access ? v.saveIndex === true : v.saveIndex !== false;
+    if (v.access) {
+      const old = await cache.forgetSaved(v.slug, { index: !keepIndex });
+      if (old) log('forgot', { site: v.slug, files: old, why: 'saved before the site had access rules, or by an older version' });
+    }
+    if (keepIndex && cache.indexDir(v.slug)) {
+      v.store = new IndexStore({ dir: cache.indexDir(v.slug), key: JSON.stringify([v.root, !!v.access]) });
+      await v.store.load();
+    }
     await v.scan();
     viewFor(v);   // what everybody may see, before the first visitor asks
     v.watch();

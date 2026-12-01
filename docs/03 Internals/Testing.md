@@ -1,15 +1,20 @@
 ---
 title: Testing
 tags: [websidian, internals]
-updated: 2026-11-29
+updated: 2026-12-01
 order: 4
 description: Running and extending the suite
 ---
 # Testing
 
 ```bash
-npm test
+npm test                        # or: npm test -- --test-reporter=tap
+npm run check -- --site profiles   # company folders (only reads)
+npm run load -- --companies 1000   # load test on an invented site, removed at the end
+npm run browser -- firefox         # chrome, firefox or webkit; needs Playwright
 ```
+`test/run.js` lists the test files, because Node 20 doesn't expand patterns. On 2026-12-01: 468 tests on Windows (1 skipped), and 467 on Linux without the Open WebUI test. All the others passed.
+
 Node's built-in test runner: 370 tests on 2026-11-18 with the embed kit (`test/embed.test.js`: the `_embed` API, its CORS rules per site, the kit's files — on port range 24200–24799, which no other file uses), 361 on 2026-09-23 with the Open WebUI sync check (348 earlier that day with the agent panel, 330 before it, 323 on 2026-09-21, 221 on 2026-09-16, 156 on 2026-09-13, 123 on 2026-09-11).
 
 Hermes plugin: `cd integrations/hermes/websidian` then `python -m unittest discover` — 98 tests on 2026-09-16 (71 before the version stamps and the second skill) ([[Hermes plugin]]).
@@ -34,6 +39,9 @@ OpenClaw plugin: part of `npm test` (`integrations/openclaw/websidian/test/*.tes
 | `test/vault.test.js` | Index and link resolution |
 | `test/cache.test.js` | Both cache layers |
 | `test/incremental.test.js` | Only changed files are processed — [[#Only changed files]] |
+| `test/search-worker.test.js` | Search in a worker: the same answers as without one, notes that become private meanwhile, a worker that stops |
+| `test/index-store.test.js` | The saved index (ports 31800–32199): the same result as reading every note, hidden changes, damaged files, nothing private left on disk |
+| `test/check-folder.test.js` | `npm run check`: what it reports, what it doesn't, and that it writes nothing |
 | `test/hardening.test.js` | Auth, rate limits, SEO, webhook signatures, search |
 | `test/untrusted.test.js` | `untrusted` sites: no raw HTML, CSP, attachment allowlist, snippets default |
 | `test/agents.test.js` | The agent panel: each backend's argv and parser against what the real CLIs print, per-agent config, skills, the context sent once, diffs, and the HTTP flow (session reuse, edit + revert, a write in Review, failures, safe rendering) against `test/fake-agent.js` — [[Agents in the editor]] |
@@ -72,16 +80,26 @@ On 2026-11-29, the random changes found a real bug: Windows can report a path wi
 > [!tip] Compare with a different method
 > Test data can hide bugs too. One test used made-up words so similar that typo-tolerant search matched the wrong ones. Measurements can also be misread: 1,208 pages looked like they were rendered because of one added file. They were the normal cost of visiting 5,000 pages when memory keeps 2,000. **Always run the same test with no change, then compare.**
 
-**Large-site browser check** (a temporary script, not in the project: [[Improvements backlog]], 14y). On 2026-11-29, 15 checks passed in Chrome with no page errors, on 1,400 notes:
+**Test on Linux too.** Windows can't show how Linux reports changes: the first Linux run led to a serious bug. Without network access, with a Docker image that is already there, copy the project **without** Windows' mount for `node_modules` (reading packages through it was so slow that servers didn't start in time), and run `npm test` as a normal user. After an edit, also **replace** a file (write a new one and rename it over the old one), and then edit it again.
+
+**Load test** (`test/tools/load.js`): it compares search with and without a worker, and starts with and without a saved index, on the same invented site. Don't run anything else meanwhile. It says so if the server stops by itself.
+
+**Large-site browser check** (`test/tools/browser.js`). It needs `playwright-core` and matching browsers. Set `WEBSIDIAN_PLAYWRIGHT` to the folder of `playwright-core`. Each version works only with its own Firefox and WebKit. On 2026-12-01, 22 checks passed in each of Chrome 158, Firefox 146 and WebKit 26, with no page errors, on 1,400 notes:
 - **Kit:** folders that load when opened, remembered open folders, direct links, parts that load everything, failed and refused requests, sign-out with private folders.
 - **Websidian's own menu:** lists over 200 items, shell mode, no JavaScript, and a new note appearing.
+- **Keyboard and assistive technology:** opening folders and following links with the keyboard, keeping the focus after a redraw, names of links and buttons, landmarks, the current page, and repeated ids. This isn't a test with a real screen reader, and WebKit isn't Safari itself.
 
 ## The run that stops without a reason
-See [[Known issues#Development]]. To keep the full output if it happens again (the reporter option must come before the file names, or Node ignores it):
+It's a stop in Node 25.1.0 that also happens without Websidian: see [[Known issues#Development]]. Use Node 24 to tell it from a real failure. To keep the full output if it happens again:
 
 ```powershell
-node --test --test-reporter=tap "test/**/*.test.js" *> test-run.txt
+node test/run.js --test-reporter=tap *> test-run.txt
 ```
+
+> [!tip] Count runs, and check that they ran
+> An empty test file never stopped, so it showed nothing. A small server stopped about once in 290 runs. Repeat the smallest program that fails on both versions, and count. Always read the number of tests too: exit code 0 can belong to a later command, such as `cat`.
+
+Don't use `fetch` in tests for large answers that aren't read at once: in Node 24.22.1 it can stop the test process.
 
 ## Reviews and attacks
 - `test/robust.test.js` (ports 28200–28799) repeats the attacks from the 2026-11-29 security review: crashing requests and notes, scans during requests, slow text (3 s limit for each input), huge embeds, and traces of hidden files.

@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const http = require('http');
+const zlib = require('zlib');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const FILE = path.join(__dirname, '..', 'integrations', 'ssr', 'websidian-ssr.cjs');
@@ -238,6 +239,65 @@ test('the same question at the same time is asked once, and never shared between
   const ask = ident => prerender({ src: base, path: 'Glossary', ident });
   await Promise.all([ask('a'), ask('a'), ask('a'), ask('b')]);
   assert.equal(hits.length, 2);
+});
+
+// The helper asks with node:http: fetch can stop the host's whole process (see request() in the helper).
+test('requests: packed answers, redirects, broken answers, time limits, and connections that were closed meanwhile', async () => {
+  const text = 'مرحبا '.repeat(20000), seen = new Set(); let closeNext = false;
+  const s = http.createServer((req, res) => {
+    const p = new URL(req.url, 'http://x').pathname; seen.add(req.socket);
+    if (closeNext) { closeNext = false; return req.socket.destroy(); }
+    if (p === '/gzip') { res.setHeader('content-encoding', 'gzip'); return res.end(zlib.gzipSync(text)); }
+    if (p === '/br') { res.setHeader('content-encoding', 'br'); return res.end(zlib.brotliCompressSync(text)); }
+    if (p === '/broken') { res.setHeader('content-encoding', 'gzip'); return res.end('not gzip'); }
+    if (p === '/cut') { res.setHeader('content-length', 500000); res.write('x'.repeat(1000)); return setTimeout(() => req.socket.destroy(), 30); }
+    if (p === '/stuck') { res.setHeader('content-length', 10); return res.write('x'); }
+    if (p === '/moved') { res.statusCode = 302; res.setHeader('location', 'http://127.0.0.1:1/'); return res.end('moved'); }
+    if (p === '/same') { res.statusCode = 304; return res.end(); }
+    res.end(text);
+  });
+  await new Promise(r => s.listen(0, '127.0.0.1', r));
+  const { port } = s.address(), at = p => `http://127.0.0.1:${port}${p}`, ask = (p, o) => ssr._request(at(p), o);
+  try {
+    for (const p of ['/', '/gzip', '/br']) assert.equal(await (await ask(p)).text(), text, p);
+    await assert.rejects(ask('/moved'), /redirect/);
+    const moved = await ask('/moved', { redirect: 'manual' }); assert.equal(moved.status, 302); moved.drop();
+    await assert.rejects(async () => (await ask('/broken')).text());
+    await assert.rejects(async () => (await ask('/cut')).text(), 'half an answer is not an answer');
+    await assert.rejects(async () => (await ask('/stuck', { signal: AbortSignal.timeout(200) })).text(), 'the time limit covers the body');
+    await assert.rejects(ssr._request('file:///etc/passwd'), /http/);
+    for (const p of ['/cut', '/broken', '/stuck']) (await ask(p)).drop();   // nobody reads these
+    (await ask('/broken'));
+    // The same connection is used again after answers without a body, and a closed one is replaced.
+    await (await ask('/')).text(); await new Promise(r => setTimeout(r, 50)); seen.clear();
+    for (let i = 0; i < 5; i++) { const r = await ask('/same'); assert.equal(r.status, 304); r.drop(); await new Promise(r => setTimeout(r, 10)); }
+    const head = await ask('/', { method: 'HEAD' }); assert.equal(head.empty, true); head.drop(); await new Promise(r => setTimeout(r, 10));
+    assert.equal(seen.size, 1);
+    await (await ask('/')).text(); await new Promise(r => setTimeout(r, 50));   // the connection of a HEAD without a length is not used again
+    closeNext = true; assert.equal(await (await ask('/')).text(), text);
+  } finally { s.closeAllConnections(); s.close(); }
+  await assert.rejects(ask('/'), e => e.message.length > 0);
+});
+
+test('gateway: visitors who download slowly, stop, or whose file is cut off never stop the host', async () => {
+  const size = 3e6, body = Buffer.alloc(size, 97); let cut = false;
+  const up = http.createServer((req, res) => {
+    res.setHeader('connection', 'close'); res.setHeader('content-type', 'image/png'); res.setHeader('content-length', size);
+    if (!cut) return res.end(body);
+    res.write(body.subarray(0, 1000)); setTimeout(() => req.socket.destroy(), 30);
+  });
+  await new Promise(r => up.listen(0, '127.0.0.1', r));
+  const { gateway } = connect({ server: `http://127.0.0.1:${up.address().port}/`, site: 'docs', mount: '/wsd', viewer: () => null, secret: 'a-test-secret-that-is-long-enough-0123456789' });
+  const host = http.createServer((req, res) => gateway(req, res));
+  await new Promise(r => host.listen(0, '127.0.0.1', r));
+  const get = f => new Promise((ok, no) => { http.get({ host: '127.0.0.1', port: host.address().port, path: '/wsd/docs/Photo.png', agent: false }, r => f(r, ok)).on('error', no); });
+  const read = (r, ok) => { let n = 0; r.on('data', d => n += d.length); r.on('error', () => ok('cut off')); r.on('end', () => ok(n)); };
+  try {
+    assert.deepEqual(await Promise.all([0, 1, 2, 3].map(i => get((r, ok) => { read(r, ok); r.pause(); setTimeout(() => r.resume(), 600 + i * 50); }))), [size, size, size, size]);
+    await get((r, ok) => { r.once('data', () => { r.destroy(); ok(); }); });
+    cut = true; assert.equal(await get(read), 'cut off', 'never shown as a complete file');
+    cut = false; assert.equal(await get(read), size);
+  } finally { host.closeAllConnections(); host.close(); up.closeAllConnections(); up.close(); }
 });
 
 test('works with require, with import, and in an ES module project', () => {

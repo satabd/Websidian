@@ -1,7 +1,7 @@
 ---
 title: Deploying
 tags: [websidian, guide, ops]
-updated: 2026-09-23
+updated: 2026-12-01
 order: 12
 description: A real host, HTTPS, and the git webhook
 ---
@@ -14,7 +14,13 @@ WEBSIDIAN_CONFIG=/etc/websidian/websidian.config.json PORT=8080 node src/server.
 ```
 Put nginx or Caddy in front for HTTPS (`reverse_proxy localhost:8080`) and set `trustProxy: true`.
 
+> [!warning] Choose the Node version
+> Don't use Node 25.1.0 on Windows ARM64: it sometimes stops by itself, even without Websidian ([[Known issues#Development]]). All tests passed on Node 24.22.1 (Windows ARM64, OpenAI's copy), and on Node 22 and 20 (Linux ARM64). Other versions and processors weren't tested. Use something that starts Websidian again if it stops.
+
 ## Docker
+> [!tip] Windows folders in Docker
+> Docker doesn't report edits made in a mounted Windows folder, so they appear within about a minute. Keep the vault on the Linux side (a Docker volume, or a folder inside WSL) if changes must appear at once.
+
 
 Two services, in `docker-compose.yml`:
 

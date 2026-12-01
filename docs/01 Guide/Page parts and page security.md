@@ -1,7 +1,7 @@
 ---
 title: Page parts and page security
 tags: [websidian, guide, embed, security]
-updated: 2026-11-29
+updated: 2026-12-01
 order: 12
 description: Fill parts of any web page from a vault (a company profile is one folder), and let them follow that site's own sign-in
 ---
@@ -91,6 +91,20 @@ Checked in the demo on 2026-11-29:
 - To hide the box around an empty part: `.card:has(> .fill[hidden]) { display: none }`.
 - `websidian-files` needs `"files": true` in the site's `embed` settings. It is off by default because it lists files that no note links to.
 
+## Check a folder before it goes live
+```powershell
+npm run check -- --site profiles --require title,description,sector,logo
+```
+
+Add `--folder palm-lifting` for one company, and `--config <file>` for another configuration. The command **only reads**. It follows links by the site's own rules, and reports:
+
+| | |
+|---|---|
+| **Errors** | No profile note. A missing property from `--require` (default: `title,description`). Properties that can't be read. A `[[link]]` or picture that leads nowhere, or to an unpublished page. A date in `--dates` (default: `valid,expires`) that has passed |
+| **Warnings** | A link to something private that some readers of the page can't open. A short link that leads to another company's folder. A private or unpublished profile. A date within `--soon` days (default 30), or one that isn't written like `2027-03-31` |
+
+A date counts until the end of that day (UTC). Standard Markdown links (`[text](file.md)`), headings after `#`, web addresses and Excalidraw drawings aren't checked. Every top-level folder that contains notes is treated as a company. The exit code is 0 with no errors, 1 with errors, and 2 if it couldn't run, so a script can stop before publishing.
+
 ## Page security
 
 ```mermaid
@@ -177,7 +191,7 @@ If your site protects a page, **check that before** you call `enrich` or send th
 | A visitor sends their own identity headers | The gateway drops them, and Websidian ignores an identity without the secret |
 | One visitor's page is shown to another | The helper keeps answers per group set. Pages are sent as `private, no-cache` with `Vary: Cookie`, and a saved copy from a signed-in visit is not accepted after sign-out |
 | A visitor signs out with the page open | Every new request checks the session again: lists come back empty and files give 404. Pages already loaded stay in that tab's memory **until a reload or `Websidian.reset()`**, so single-page apps must call it ([[Fitting into any site#React, Vue and other frameworks]]) |
-| A note becomes restricted | Its text is checked each time it is read from disk. Titles, lists and attachments change when the watchdog processes the file, usually within a second. If it misses the change, the safety check finds it, which **can take up to 5 minutes** (set `rescanSeconds` for less: [[Configuration]]). A page the helper already fetched can be shown for up to 15 s, or longer while Websidian is unreachable |
+| A note becomes restricted | Its text is checked each time it is read from disk. Titles, lists and attachments change when the watchdog processes the file, usually within a second. If it misses the change, the safety check finds it, which **can take up to 5 minutes** (1 minute for shared folders recognised on Linux and in Docker; set `rescanSeconds` for less: [[Configuration]]). A page the helper already fetched can be shown for up to 15 s, or longer while Websidian is unreachable |
 | A reader gets editor rights | A reader is never an editor. Reading-view agents are off on a site with `access` |
 | Someone tests whether a hidden note exists | Links and embeds to hidden and missing notes look the same. Markdown links, headings, tables, search results and page counts leave hidden names out. `?raw` and search scores are off on these sites |
 | A strange note or request stops the server | Route errors are caught, and text patterns, HTML cleaning and embeds have limits. `test/robust.test.js` repeats the review's attacks |

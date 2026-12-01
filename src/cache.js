@@ -69,6 +69,23 @@ class RenderCache {
     }
   }
 
+  // Where a site's saved index goes, or null.
+  indexDir(site) { return this.disk && /^[\w-][\w.-]*$/.test(site) ? path.join(this.dir, site, 'index') : null; }
+
+  // For a site with access rules: older versions, and the time before it had rules, may have left pages or an
+  // index on disk that are private now. Only files made by this class and indexstore.js are removed.
+  async forgetSaved(site, { index = true } = {}) {
+    const at = this.indexDir(site); if (!at) return 0;
+    let removed = 0;
+    for (const [dir, ours] of [[path.dirname(at), /^[0-9a-f]{40}\.json$/], ...(index ? [[at, /^[0-9a-f]{2}\.idx(\.tmp)?$/]] : [])]) {
+      let names = []; try { names = await fsp.readdir(dir); } catch { /* nothing there */ }
+      for (const name of names) if (ours.test(name)) {
+        try { await fsp.unlink(path.join(dir, name)); removed++; } catch (e) { console.warn(`cannot remove ${path.join(dir, name)}, which may hold private text: ${e.message}`); }
+      }
+    }
+    return removed;
+  }
+
   size() { return this.mem.size; }
 }
 

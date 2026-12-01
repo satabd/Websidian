@@ -2,7 +2,7 @@
 // Server-side rendering for pages that embed a vault with <websidian-vault>, so search engines (and readers on
 // a slow phone) get the guide's text in the first HTML instead of after the script runs.
 //
-// No dependencies; Node 18+ (global fetch). The .cjs ending makes it work in both kinds of project:
+// No dependencies; Node 18+. The .cjs ending makes it work in both kinds of project:
 //   const { connect } = require('./websidian-ssr.cjs');      import { connect } from './websidian-ssr.cjs';
 // Works with Express, Connect, Fastify (raw req/res) and node:http.
 //
@@ -38,7 +38,9 @@
 // Lower-level: `prerender({ src, path })` returns Websidian's answer; `fill(template, page, opts)` returns the HTML.
 
 const fs = require('fs');
-const gzip = require('util').promisify(require('zlib').gzip);
+const zlib = require('zlib');
+const { pipeline } = require('stream');
+const gzip = require('util').promisify(zlib.gzip);
 
 const VERSION = 2;
 const cache = new Map();   // request URL → { at, etag, json }
@@ -57,6 +59,44 @@ async function prerender({ src, path = '', hideTitle = false, addTitle = true, s
   return getJson(url, { ident, map, ok: j => !!j.body, ...rest });
 }
 
+// A GET or HEAD request, with the few parts of fetch's answer used here. Not fetch itself: in some versions of
+// Node (seen in 24.22.1), fetch stops the whole process when the connection closes while somebody still reads
+// the answer slowly, and no try/catch can prevent it.
+//   stream   the body, unpacked. Read it, or call drop().
+const agents = {};
+function request(url, { method = 'GET', headers = {}, redirect = 'error', signal } = {}) {
+  const target = new URL(url);
+  if (target.protocol !== 'http:' && target.protocol !== 'https:') return Promise.reject(new Error('only http and https addresses work: ' + target.protocol));
+  const lib = require(target.protocol === 'https:' ? 'https' : 'http');
+  const agent = agents[target.protocol] || (agents[target.protocol] = new lib.Agent({ keepAlive: true, scheduling: 'lifo' }));
+  const ask = again => new Promise((resolve, reject) => {
+    // With several addresses to try ("localhost"), the message can be empty; the code is there.
+    const fail = e => reject(e.message ? e : Object.assign(new Error(e.code || 'no connection'), { code: e.code }));
+    const req = lib.request(target, { method, headers, agent: again ? false : agent, signal }, res => {
+      const status = res.statusCode, coding = String(res.headers['content-encoding'] || '').trim().toLowerCase();
+      if (redirect === 'error' && status >= 300 && status < 400 && status !== 304) { res.destroy(); return reject(new Error('unexpected redirect')); }
+      let stream = res;
+      const unpack = { gzip: zlib.createGunzip, 'x-gzip': zlib.createGunzip, deflate: zlib.createInflate, br: zlib.createBrotliDecompress }[coding];
+      const empty = method === 'HEAD' || status === 204 || status === 304;
+      if (unpack && !empty) { stream = unpack(); pipeline(res, stream, () => {}); }   // an error also ends `stream`
+      stream.on('error', () => {});   // whoever reads it hears of it too; nobody reading must not stop the process
+      resolve({
+        status, ok: status >= 200 && status < 300, stream, empty,
+        headers: { get: name => { const v = res.headers[name]; return v === undefined ? null : String(v); } },
+        async text() { const parts = []; for await (const c of stream) parts.push(c); return new TextDecoder().decode(Buffer.concat(parts)); },
+        drop() { if (empty) res.resume(); else res.destroy(); },
+      });
+    });
+    req.on('error', e => {
+      // A connection kept from before that Websidian closed just now. Nothing was answered: ask again, once, on a new one.
+      if (!again && req.reusedSocket && (e.code === 'ECONNRESET' || e.code === 'EPIPE') && !(signal && signal.aborted)) return ask(true).then(resolve, reject);
+      fail(e);
+    });
+    req.end();
+  });
+  return ask(false);
+}
+
 // Websidian itself did not answer (no connection, timeout, a server error), as opposed to a refusal or a mistake.
 const isOutage = e => !!(e && e.outage);
 const COOLDOWN = 5000;        // after no answer at all: do not make every visitor wait for the same timeout
@@ -64,11 +104,11 @@ const down = new Map();       // origin → { until, error }
 const pending = new Map();    // the same question asked at the same time is asked once
 
 // `map`: changes the answer's text before it is parsed (URLs, see remount); part of the cache key by its `key`.
-async function getJson(url, { ident, map, ok = () => true, ttl = 15000, timeout = 5000, headers = {}, fetch: f = globalThis.fetch }) {
+async function getJson(url, { ident, map, ok = () => true, ttl = 15000, timeout = 5000, headers = {}, fetch: f = request }) {
   const key = JSON.stringify([url, ident === undefined ? headers : ident, map ? map.key : '']);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < ttl) return hit.json;
-  const own = f === globalThis.fetch, origin = new URL(url).origin;
+  const own = f === request, origin = new URL(url).origin;
   if (own) {
     const d = down.get(origin);
     if (d && Date.now() < d.until) { if (hit) return hit.json; throw d.error; }
@@ -78,7 +118,7 @@ async function getJson(url, { ident, map, ok = () => true, ttl = 15000, timeout 
     let res, text;
     try {
       res = await f(url, { redirect: 'error', headers: { Accept: 'application/json', 'Accept-Encoding': 'identity', ...(hit && hit.etag ? { 'If-None-Match': hit.etag } : {}), ...headers }, signal: AbortSignal.timeout(timeout) });
-      if (res.status !== 304) text = await res.text();
+      if (res.status !== 304) text = await res.text(); else if (res.drop) res.drop();
     } catch (e) {
       const error = Object.assign(new Error(`websidian-ssr: no answer from ${origin}: ${(e.cause && e.cause.message) || e.message}`), { outage: true, status: 503 });
       if (own) down.set(origin, { until: Date.now() + COOLDOWN, error });
@@ -556,7 +596,7 @@ function middleware({ src, base, template, id, ttl, timeout = 5000, headers, set
       }
       if (rest === 'sitemap.xml') {
         let r, text = '';
-        try { r = await globalThis.fetch(site + 'sitemap.xml', { headers: who.headers, redirect: 'error', signal: AbortSignal.timeout(timeout) }); text = await r.text(); } catch (e) { report(e); }
+        try { r = await request(site + 'sitemap.xml', { headers: who.headers, redirect: 'error', signal: AbortSignal.timeout(timeout) }); text = await r.text(); } catch (e) { report(e); }
         res.statusCode = r ? r.status : 503;
         if (!r || !r.ok) { res.setHeader('Content-Type', 'text/plain; charset=utf-8'); if (res.statusCode === 503) res.setHeader('Retry-After', '60'); return res.end('The sitemap is not available right now.'); }
         res.setHeader('Content-Type', 'application/xml; charset=utf-8');
@@ -699,8 +739,9 @@ function connect({ server, site, secret, viewer, base = null, mount = '/_vault/'
     for (const h of PASS_REQ) if (req.headers[h]) headers[h] = req.headers[h];
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout);
     res.on('close', () => ctl.abort());
+    let r;
     try {
-      const r = await globalThis.fetch(root + encPath(rest) + (query.toString() ? '?' + query : ''), { method: req.method, headers, redirect: 'manual', signal: ctl.signal });
+      r = await request(root + encPath(rest) + (query.toString() ? '?' + query : ''), { method: req.method, headers, redirect: 'manual', signal: ctl.signal });
       clearTimeout(timer);   // a long video is not a hung server
       if (r.status >= 300 && r.status < 400 && r.status !== 304) return end(404, 'Not found');
       if (r.status >= 500) return end(502, 'Not available right now');
@@ -711,7 +752,7 @@ function connect({ server, site, secret, viewer, base = null, mount = '/_vault/'
       if (!data && r.status >= 400 && r.status !== 416) return end(404, 'Not found');
       if (file && r.status < 300 && !/^((image|audio|video)\/|application\/(pdf|ogg)\b)/i.test(type)) return end(404, 'Not found');
       res.statusCode = r.status;
-      for (const h of PASS_RES) { const v = r.headers.get(h); if (v && !(h === 'content-length' && r.headers.get('content-encoding'))) res.setHeader(h, v); }   // fetch has already unpacked it
+      for (const h of PASS_RES) { const v = r.headers.get(h); if (v && !(h === 'content-length' && r.headers.get('content-encoding'))) res.setHeader(h, v); }   // it is already unpacked
       res.setHeader('X-Content-Type-Options', 'nosniff');
       if (lib) res.setHeader('Cache-Control', r.headers.get('cache-control') || 'no-cache');
       else {
@@ -721,19 +762,22 @@ function connect({ server, site, secret, viewer, base = null, mount = '/_vault/'
         // An SVG opened on its own would be a page of this site: no scripts in it.
         if (/svg/i.test(type)) res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
       }
-      if (req.method === 'HEAD' || r.status === 304 || !r.body) return res.end();
+      if (r.empty) { r.drop(); r = null; return res.end(); }
       if (data) {
-        let body = Buffer.from(remount(await r.text()));
+        const text = await r.text(); r = null;
+        let body = Buffer.from(remount(text));
         addVary(res, 'Accept-Encoding');
         if (body.length > 1400 && /\bgzip\b(?!\s*;\s*q=0(?:\.0*)?\s*(?:,|$))/i.test(String(req.headers['accept-encoding'] || ''))) { body = await gzip(body, { level: 1 }); res.setHeader('Content-Encoding', 'gzip'); }
         res.setHeader('Content-Length', String(body.length));
         return res.end(body);
       }
-      const { Readable } = require('stream');
-      Readable.fromWeb(r.body).on('error', () => res.destroy()).pipe(res);
+      const from = r.stream; r = null;
+      from.on('error', () => res.destroy()).pipe(res);
     } catch (e) {
       clearTimeout(timer);
       if (!res.headersSent && !res.destroyed) end(502, 'Not available right now'); else res.destroy();
+    } finally {
+      if (r) r.drop();   // answered without using it
     }
   }
 
@@ -764,4 +808,4 @@ function connect({ server, site, secret, viewer, base = null, mount = '/_vault/'
   return { gateway, pages, enrich, reader, mount: mounted };
 }
 
-module.exports = { prerender, fill, fillParts, middleware, connect, VERSION, _cache: cache, _fillTemplate: fillTemplate };
+module.exports = { prerender, fill, fillParts, middleware, connect, VERSION, _cache: cache, _fillTemplate: fillTemplate, _request: request };

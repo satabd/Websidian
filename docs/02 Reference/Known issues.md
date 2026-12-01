@@ -1,7 +1,7 @@
 ---
 title: Known issues
 tags: [websidian, reference, issues]
-updated: 2026-11-29
+updated: 2026-12-01
 order: 3
 description: Limits and gotchas, stated plainly
 ---
@@ -81,19 +81,30 @@ Timed on their own, outside the server:
 | A **new** search for two words that are in every note (the worst case) | 2.5 ms, worst 6 ms | 19 ms, worst 43 ms |
 | Safety check when nothing changed | 0.75 s | 3.5 s |
 
+**After the changes of 2026-12-01** (`npm run load`, Node 25.1.0, same laptop, nothing else running; single short runs, so compare only within this table):
+
+| | 1,000 companies | 5,000 companies |
+|---|---|---|
+| Start, every note read | 2.4 s | 15.3 s |
+| Start with a saved index (`saveIndex: true`) | 1.8 s | 6.9 s |
+| Pages while 10 people ask new questions: search on the main thread | 412/s, typically 49 ms | 95/s, typically 212 ms |
+| The same: search in a worker thread | 5,006/s, typically 4 ms | 5,054/s, typically 4 ms |
+| New questions with no other visitors: main thread → worker | 679 → 769/s | 139 → 135/s |
+| New questions while pages are read: main thread → worker | 621 → 650/s | 142 → 118/s |
+
 **One file added:** 1 file was checked, there were 0 full scans, and 0 pages were rendered again, with 1,000 or 1,500 pages already in memory. Opening the same pages with nothing added gave the same result.
 
 Limits that remain:
-- **New searches** use the main CPU core: about 110–130 different questions a second with 5,000 companies, and about 660 with 1,000. Much higher speeds in the test come from repeated questions. Websidian keeps up to 500 answers for each view until something changes.
-- **Start-up still reads every note once,** because the index isn't saved to disk. The first search after a start also reads every note. The first search's slowest delay for other visitors was 56–265 ms, measured before the public view was prepared at start-up.
+- **New searches run one at a time,** in one worker thread: about 120–135 different questions a second with 5,000 companies, and about 650–770 with 1,000. They no longer slow down pages, but they aren't faster. Websidian keeps up to 500 answers in memory until something changes. Sites with fewer than 1,000 notes are searched on the main thread. If the worker stops, its index is made again for the next search. After 3 stops in 10 minutes, searches fail until a minute has passed since the last stop. Pages keep working.
+- **A start still looks at every file,** and reads every note unless the index is saved. That's on by default, but **off on sites with `access`**, because the saved index holds the titles and properties of private notes. The owner can turn it on with `saveIndex: true` ([[Configuration]]). The search index isn't saved, so the first search reads every note: about 11 s with 5,000 companies, with pages still served.
 - **The safety check still looks at every file's date and size,** but reads only changed files. It mostly waits for the disk. With no visitors for 130 s, Websidian used 1.9 s of CPU time (1,000 companies) and 10.8 s (5,000). How much of that is the check wasn't measured.
 - **Memory keeps 2,000 rendered pages** by default. If visitors go through more pages than that, each one is rendered again. On a site with `access`, **public pages aren't saved to disk either**, so a page that later becomes private can't be left there. Raise `cache.maxEntries` if you have the memory ([[Configuration]]).
 - **The first-level list still grows** with the number of top-level folders: 114 KB compressed with 5,000. Grouping companies into folders (A–Z or by sector) keeps it small, but changes their addresses and any access rules that name the path.
 - **Some kit features load the whole list on a large site:** numbered menus, `sequence="tree"`, progress, `advance`, module progress on cards, and `order()` ([[Embedding in your website#Large sites]]).
 - **A bare note name with a dot, such as "Node.js",** can be taken for a file in the kit until the full list is loaded. Links inside notes aren't affected.
-- **The watchdog has been tested only on Windows, on a local disk.** Linux, Docker mounts and network drives haven't been tested. If it misses a change, the safety check finds it, but that can take up to 5 minutes. Set `rescanSeconds: 60` for such folders, and on sites where you change `access:` in notes.
-- **Not measured:** a database for comparison, Linux, network drives, real visitors, or a separate load-test machine. Photo speed varied between runs (658/s once, then 6,100–6,600/s in later runs). Probably the first test was reading 5,000 different photos from disk for the first time.
-- Websidian still runs mostly on one CPU core.
+- **Where the watchdog was tested:** on Windows, and on Linux with Node 20 and 22, on local disks. **A Windows folder mounted in Docker reports no changes**, so Websidian finds them with a check every minute. It does the same for the NFS, SMB, FUSE and other shared file systems it recognises on Linux. Real NFS/SMB drives and Docker on macOS haven't been tested. Windows and macOS don't report the file system type, so set `rescanSeconds: 60` for a network drive there. Linux also limits how many folders can be watched (`fs.inotify.max_user_watches`). If it refuses some, Websidian says so and checks every minute. If the watchdog on a local disk misses a change, it can take up to 5 minutes to be found. Set `rescanSeconds: 60` on sites where you change `access:` in notes.
+- **Not measured:** a database for comparison, speed on Linux, network drives, real visitors, or a separate load-test machine. Photo speed varied between runs (658/s once, then 6,100–6,600/s in later runs). Probably the first test was reading 5,000 different photos from disk for the first time.
+- Pages are still served by one CPU core. Searches of large sites use a second one.
 
 ## Embed kit
 - **Themes:** `data-wsd-theme="host"` can't read a background image, and it doesn't look outside a shadow root. Mermaid diagrams are light or dark, but don't take your colours. A theme chosen in the picker appears once the script runs, so the first view can change colour. Framed drawings don't follow the theme.
@@ -107,10 +118,10 @@ Limits that remain:
 - **On a site with access rules,** a note with frontmatter that can't be read is hidden. So is a note that starts with a `---` line and has another one later, with text between them.
 - **An embed inside itself, or past 200 embeds or 3 MB in one page,** becomes a link.
 - **Access rules live in the config file.** A new rule needs a restart. Copying in a folder that a rule already covers doesn't.
-- **A restriction can take a moment to apply everywhere.** A note's text is checked each time it is read from disk. Its title, listings and attachments change when the watchdog processes the file, usually within a second. **If the watchdog misses the change, this can take up to 5 minutes**, when the next safety check runs (1 minute if the system can't watch the folder). Set `rescanSeconds` to shorten that. The host helper can show an answer it already has for up to 15 s, and for longer while Websidian is unreachable. Text on a visitor's screen stays until they reload.
+- **A restriction can take a moment to apply everywhere.** A note's text is checked each time it is read from disk. Its title, listings and attachments change when the watchdog processes the file, usually within a second. **If the watchdog misses the change, this can take up to 5 minutes**, when the next safety check runs (1 minute for shared folders, or when some folders can't be watched). Set `rescanSeconds` to shorten that. The host helper can show an answer it already has for up to 15 s, and for longer while Websidian is unreachable. Text on a visitor's screen stays until they reload.
 - **`access:` in frontmatter protects the note, not its attachments.** Put private files in a folder covered by a rule.
 - **A link to a restricted note keeps its text.** The link becomes plain text, so its wording stays visible. Don't put secrets in the link text.
-- **Search covers the whole vault, then drops what the reader may not see.** Restricted text isn't returned, but it can slightly affect the order of results. The search index is kept in memory and isn't saved to disk. Versions before 2026-11-29 could save restricted notes there, so **empty `cacheDir` once after updating** a site that uses `access`.
+- **Search covers the whole vault, then drops what the reader may not see.** Restricted text isn't returned, but it can slightly affect the order of results. The search index is kept in memory and isn't saved to disk. Older versions could save restricted pages in `cacheDir`. Since 2026-12-01, each start removes the pages and index saved there for a site with `access` (with `saveIndex: true`, the index stays). It does this only for the sites in the configuration, only in the current `cacheDir`, and only for site names made of English letters, digits, `_`, `-` and `.`. It says so if a file can't be removed. Delete old cache folders elsewhere, backups, and the folder of a site that was renamed yourself.
 - **Signed-in visits need a Node server on the host.** Other stacks would have to write their own gateway. `connect()` doesn't pass on drawings (Excalidraw), so they don't show there.
 - **`data-wsd-if` can't wrap another element of the same type** in a list template.
 - **Server-rendered notes leave out frames, SVG and other raw HTML** that isn't on the allowed list. The kit shows what it allows once it runs. Mermaid shows as text until then.
@@ -128,7 +139,8 @@ Limits that remain:
 - **`routing="path"` needs the host's server** to answer every URL under `route-base` with the same page.
 
 ## Development
-- **In some full test runs, one test file's process stops (cause unknown).** It stops after about a second, before any test starts, and prints only `'test failed'`. This happened in 5 full runs on 2026-11-29: `robust`, `naming`, `direction`, `embed`, and the OpenClaw plugin's `memory` test. In the last batch, it happened in 2 of 13 runs. The one exit code recorded is `3221226505` (`0xC0000409`): native code stopped the process, so it wasn't a failed check or a JavaScript error. No Windows crash record was found. `naming` and `memory` load none of the code changed that day into their own process. Run separately, the first three files passed 36 of 36 times. 12,150 empty test files on the same Node (25.1.0, Windows ARM64) had no stops, so **it isn't proven to be a Node fault, or that it can't happen to a running server**. Run Websidian under something that restarts it. Next step: [[Improvements backlog]], 14ab. The earlier port clashes are fixed: every test file that starts a server has its own ports.
+- **Node 25.1.0 on Windows ARM64 sometimes stops by itself (`0xC0000409`). Don't use it for a live site.** It was first seen as a test process that stopped before its tests (5 full runs on 2026-11-29; 2 of the last 13). On 2026-12-01 the same code appeared **without any Websidian code**: a small `node:http` script stopped silently 46 times in 13,176 runs on Node 25.1.0, and 0 times in 13,083 on Node 24.22.1. The six stopped runs whose output was kept had started to listen but hadn't finished their first 20 answers. A version that kept the server open longer had 0 stops in 890 runs, too few to say it's safe. A second fault is loud (`Assertion failed … async.c`): it appears when a program that used `fetch` ends with `process.exit`, 39 times in 1,250 runs on Node 25.1.0 and 0 in 1,111 on 24.22.1. The exact fault in Node isn't known, and other 25.x versions weren't tested. The Node 24 copy is the one OpenAI ships and signs, so an official copy from nodejs.org hasn't been tested. Run Websidian under something that restarts it.
+- **In Node 24.22.1, `fetch` can stop the whole process** (`assert(!this.paused)`) when the server closes the connection before the program has read everything. It also happens without Websidian code, and Node 25.1.0 passed the same tests. The host helper no longer uses `fetch`, so **copy the new `websidian-ssr.cjs` to your host sites**. The OpenClaw plugin's health check and the Anthropic library in writing help still use `fetch`. They weren't seen to fail. Other code on your host that uses `fetch` can have the same problem.
 - **Parallel Claude sessions share one working folder** and can overwrite each other's files. The project is in git now (<https://github.com/satabd/Websidian>), so there is an undo; a worktree per session is still recommended — [[Improvements backlog]].
 - **`git add -A` sweeps up the other session's work.** It happened on 2026-09-16: commit `9fc6734` carries a parallel session's Hermes installer without mentioning it. Stage explicitly, or use a worktree.
 - **Tests run outside a dot-folder can miss path bugs**: under `~/.hermes`, Express's `dotfiles` check looked at the whole absolute path and refused editor modules and attachments (fixed 2026-09-13, `test/dotpath.test.js`). The in-container tests ran from `/tmp` and did not catch it.

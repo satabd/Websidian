@@ -27,7 +27,7 @@
 (function () {
   'use strict';
   if (window.Websidian && window.Websidian.version) return;
-  var VERSION = '1.2.0';
+  var VERSION = '1.2.1';
   var CURRENT = document.currentScript instanceof HTMLScriptElement ? document.currentScript : null;   // not an element named "currentScript"
 
   // ---------------------------------------------------------------- helpers
@@ -641,6 +641,23 @@
     if (!host || host.tagName !== 'WEBSIDIAN-VAULT') return null;
     return host.ctrl || null;
   }
+  // Drawing a part again replaces the link or button that has the focus, and somebody who uses the keyboard
+  // would start again at the top of the page. So its successor gets the focus.
+  function keepFocus(part, draw) {
+    var root = part.getRootNode(), had = root.activeElement;
+    if (!had || had === part || !part.contains(had)) return draw();
+    var folder = had.tagName === 'SUMMARY' && had.parentNode.getAttribute('data-wsd-folder'), path = had.getAttribute('data-wsd-path');
+    var same = function (e) {
+      return e.tagName === had.tagName && (had.tagName === 'SUMMARY' ? e.parentNode.getAttribute('data-wsd-folder') === folder : e.getAttribute('data-wsd-path') === path);
+    };
+    var list = function () { return Array.prototype.filter.call(part.querySelectorAll(had.tagName), same); };
+    var nth = list().indexOf(had), done = draw();
+    var now = root.activeElement;
+    if (part.contains(had) || (now && now !== document.body && now !== part)) return done;   // still there, or the focus went elsewhere on purpose
+    var next = list()[nth] || list()[0];
+    if (next) next.focus({ preventScroll: true });
+    return done;
+  }
   function defineVaultPart(name, render) {
     if (customElements.get(name)) return;
     customElements.define(name, class extends HTMLElement {
@@ -689,7 +706,7 @@
         Array.prototype.slice.call(this.childNodes).forEach(function (n) { if (n.nodeName !== 'TEMPLATE') n.remove(); });
       }
       // "tree": more of the tree has arrived. The parts show it as they show the site.
-      update(what, ctrl, opts) { render.call(this, what === 'tree' ? 'site' : what, ctrl, opts || {}); }
+      update(what, ctrl, opts) { var self = this; keepFocus(this, function () { render.call(self, what === 'tree' ? 'site' : what, ctrl, opts || {}); }); }
     });
   }
 

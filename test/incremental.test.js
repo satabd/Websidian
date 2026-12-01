@@ -13,6 +13,7 @@ const { makeVault } = require('./helpers');
 const { Vault, compareOrder } = require('../src/vault');
 const { viewFor, publicView, pathAllowed, ANON, SECRET_HEADER, VIEWER_HEADER } = require('../src/access');
 const { Layer, byPath } = require('../src/vaultindex');
+const { watchFolders } = require('../src/folderwatch');
 const { Renderer, sameAnswers } = require('../src/render');
 const { SearchIndex } = require('../src/search');
 const { buildGraph } = require('../src/graph');
@@ -261,11 +262,21 @@ test('the watchdog: edits, new, moved and removed files and folders, without a f
     // Saving the way editors do: write next to it, then swap.
     fs.writeFileSync(at('Home.md.tmp'), '---\ntitle: Swapped\n---\n'); fs.renameSync(at('Home.md.tmp'), at('Home.md'));
     await until(() => vault.note('Home.md').title === 'Swapped', 'a swapped file');
+    // Node's own watch on Linux follows the replaced file, and never reports the new one.
+    fs.writeFileSync(at('Home.md'), '---\ntitle: Edited after the swap\n---\n');
+    await until(() => vault.note('Home.md').title === 'Edited after the swap', 'an edit after a swap');
+    fs.writeFileSync(at('renamed/Projects/Deep/P3.md'), '---\ntitle: Moved and edited\n---\n');
+    await until(() => vault.note('renamed/Projects/Deep/P3.md').title === 'Moved and edited', 'an edit in a moved folder');
+    fs.mkdirSync(at('renamed/New folder')); fs.writeFileSync(at('renamed/New folder/N.md'), 'n');
+    await until(() => vault.note('renamed/New folder/N.md'), 'a new folder in a moved folder');
+    fs.rmSync(at('renamed/New folder'), { recursive: true });
+    await until(() => !vault.note('renamed/New folder/N.md'), 'and it is removed');
     assert.equal(vault.file('Home.md.tmp'), null);
     // Constant writing does not hold changes back.
     let n = 0; const noise = setInterval(() => fs.writeFileSync(at('noise.txt'), String(n++)), 50);
     try { fs.writeFileSync(at('Quick.md'), 'q'); await until(() => vault.note('Quick.md'), 'a change during constant writing', 3000); } finally { clearInterval(noise); }
-    await sleep(700);
+    // New folders are read again a little later (after 2 s and 10 s); that is not what is measured here.
+    await sleep(700); for (const t of vault._settling || []) clearTimeout(t);
     const before = { ...vault.work };
     fs.mkdirSync(at('.git/objects'), { recursive: true }); for (let i = 0; i < 20; i++) fs.writeFileSync(at('.git/objects', 'o' + i), 'x');
     fs.writeFileSync(at('node_modules/y.md'), 'no');
@@ -281,6 +292,70 @@ test('the watchdog: edits, new, moved and removed files and folders, without a f
   } finally { vault.close(); t.rm(); }
 });
 
+test('many notes with one name: always in the order of a full sort, without sorting them all each time', async () => {
+  const { VaultIndex } = require('../src/vaultindex');
+  const ix = Object.create(VaultIndex.prototype), map = new Map(), all = [];
+  let seed = 3; const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+  const names = ['a', 'A', 'b', 'é', 'e', 'É', '2', '10', '02', 'ا', 'أ', 'z z', 'z-z', '', '_'];
+  for (let i = 0; i < 1500; i++) { const rel = names[rnd(15)] + names[rnd(15)] + rnd(9) + '/' + names[rnd(15)] + '.md'; if (!all.includes(rel)) all.push(rel); ix._insert(map, 'n', rel); ix._insert(map, 'n', rel); }
+  assert.deepEqual(map.get('n'), [...all].sort(byPath));
+  const before = map.get('n'); ix._insert(map, 'n', 'new.md'); assert.equal(before.length, all.length, 'a list somebody may be reading is not changed');
+
+  let compared = 0;
+  const { collator } = require('../src/vaultindex'), compare = collator.compare;
+  Object.defineProperty(collator, 'compare', { configurable: true, value: (a, b) => { compared++; return compare(a, b); } });
+  try { const m = new Map(); for (let i = 0; i < 2000; i++) ix._insert(m, 'n', `co${(i * 7919) % 2000}/Services.md`); assert.equal(m.get('n').length, 2000); } finally { delete collator.compare; }
+  assert.ok(compared > 0 && compared < 2000 * 12, compared + ' comparisons');
+});
+
+test('a new folder is read once, however many of its folders and files are reported', async () => {
+  const t = makeVault({ 'Home.md': 'h' });
+  const vault = new Vault({ slug: 'x', root: t.root });
+  try {
+    await vault.scan();
+    fs.mkdirSync(path.join(t.root, 'co/Projects/Deep'), { recursive: true });
+    const files = []; for (let i = 0; i < 30; i++) { files.push(`co/Projects/Deep/P${i}.md`); fs.writeFileSync(path.join(t.root, files[i]), 'p'); }
+    const before = vault.work.checked;
+    await vault.update(['co/Projects/Deep', ...files, 'co/Projects', 'co'], { deep: () => true });
+    assert.equal(vault.folderNode('co/Projects/Deep').count, 30);
+    assert.equal(vault.work.checked - before, 30);
+  } finally { vault.close(); t.rm(); }
+});
+
+test('one watch per folder (Linux): ignored folders are left alone, and a refused watch is reported once', async () => {
+  const t = makeVault({ 'Home.md': 'h', 'a/One.md': '1', 'a/b/Two.md': '2', 'c/Three.md': '3', '.git/x': 'x', 'node_modules/y.md': 'y' });
+  const real = fs.watch, opened = [], closed = [], refused = new Set(); let w;
+  fs.watch = dir => {
+    const rel = path.relative(t.root, dir).split(path.sep).join('/');
+    if (refused.has(rel)) throw Object.assign(new Error('System limit for number of file watchers reached'), { code: 'ENOSPC' });
+    opened.push(rel); return { on() {}, close() { closed.push(rel); } };
+  };
+  try {
+    let failures = 0;
+    const start = () => watchFolders(t.root, { skip: rel => rel.startsWith('.') || rel === 'node_modules', heard() {}, failed() { failures++; } });
+    w = start(); await w.ready;
+    assert.deepEqual(opened.sort(), ['', 'a', 'a/b', 'c']); assert.equal(w.complete, true);
+    fs.renameSync(path.join(t.root, 'a'), path.join(t.root, 'd'));
+    await w.refresh('a'); await w.refresh('d'); await w.refresh('Home.md');
+    assert.deepEqual(closed.sort(), ['a', 'a/b'], 'a moved folder is not watched under its old name');
+    assert.equal(w.size, 4); assert.ok(opened.includes('d/b'));
+    w.close(); assert.equal(w.size, 0);
+    refused.add('c'); refused.add('d/b'); w = start(); await w.ready;
+    assert.equal(w.complete, false); assert.equal(failures, 1); assert.equal(w.size, 2);
+  } finally { fs.watch = real; if (w) w.close(); t.rm(); }
+});
+
+test('when some folders cannot be watched, all files are checked every minute', () => {
+  const vault = new Vault({ slug: 'x', root: __dirname }), real = global.setTimeout, waits = [];
+  global.setTimeout = (f, ms) => { waits.push(ms); return { unref() {} }; };
+  try {
+    vault._every = 300;
+    vault._watcher = { complete: true, close() {} }; vault._planCheck();
+    vault._watcher = { complete: false, close() {} }; vault._planCheck();
+  } finally { global.setTimeout = real; vault.close(); }
+  assert.deepEqual(waits, [300000, 60000]);
+});
+
 test('the safety check: less often while it finds nothing, often again after the watchdog missed something', async () => {
   const t = makeVault({ 'A.md': 'a' });
   const vault = new Vault({ slug: 'x', root: t.root });
@@ -294,6 +369,15 @@ test('the safety check: less often while it finds nothing, often again after the
     fs.writeFileSync(path.join(t.root, 'B.md'), 'b');
     await vault._check();
     assert.ok(vault.note('B.md')); assert.equal(vault._every, 60); assert.equal(vault.work.missed, 1); assert.equal(opened, 2, 'and it is started again');
+    // It has never heard anything, so it may be on a drive that reports nothing: once a minute, until it does.
+    await vault._check(); await vault._check(); assert.equal(vault._every, 60);
+    vault._heard('change', 'B.md'); await until(() => !vault._pending.size, 'the change is handled'); vault._lastEvent = 0;
+    await vault._check(); assert.equal(vault._every, 120);
+    // A watchdog that does hear changes and misses one gets its longer waits back.
+    fs.writeFileSync(path.join(t.root, 'C.md'), 'c');
+    await vault._check(); assert.equal(vault._every, 60); await vault._check(); assert.equal(vault._every, 120);
+    // A folder shared with another computer: always once a minute.
+    vault._shared = 'NFS'; await vault._check(); await vault._check(); assert.equal(vault._every, 60);
   } finally { vault.close(); t.rm(); }
 });
 
@@ -453,7 +537,13 @@ before(async () => {
   await new Promise((ok, no) => { let out = ''; proc.stdout.on('data', d => { out += d; if (out.includes('listening')) ok(); }); proc.on('exit', c => no(new Error('exit ' + c))); setTimeout(() => no(new Error('no start')), 15000); });
 });
 after(() => { if (proc) proc.kill(); if (big) big.rm(); });
-const get = (p, headers = {}) => fetch(`http://127.0.0.1:${PORT}${p}`, { headers: { connection: 'close', ...headers } });
+// Not fetch: in Node 24.22.1 it stops the process when a large answer is not read before the connection closes.
+const get = (p, headers = {}) => new Promise((ok, no) => {
+  http.get(new URL(p, `http://127.0.0.1:${PORT}`), { agent: false, headers }, r => {
+    const parts = []; r.on('data', d => parts.push(d)); r.on('error', no);
+    r.on('end', () => ok(new Response([204, 304].includes(r.statusCode) ? null : Buffer.concat(parts), { status: r.statusCode, headers: Object.entries(r.headers).flatMap(([k, v]) => [v].flat().map(x => [k, x])) })));
+  }).on('error', no);
+});
 const json = async (p, h) => (await get(p, h)).json();
 
 test('large site: the tree comes in parts, and the parts make up the whole, for every reader', async () => {

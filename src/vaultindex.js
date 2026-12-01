@@ -154,7 +154,13 @@ class VaultIndex {
     if (!set.size) map.delete(key);
   }
   // Sorted lists are replaced, not changed in place: somebody may be reading the old one.
-  _insert(map, key, rel) { const old = map.get(key) || []; if (!old.includes(rel)) map.set(key, [...old, rel].sort(byPath)); }
+  // A name can belong to thousands of notes (every company has a Services.md), so its place is looked up.
+  _insert(map, key, rel) {
+    const old = map.get(key) || [];
+    let from = 0, to = old.length;
+    while (from < to) { const mid = (from + to) >> 1, order = byPath(old[mid], rel); if (!order) return; if (order < 0) from = mid + 1; else to = mid; }
+    map.set(key, [...old.slice(0, from), rel, ...old.slice(from)]);
+  }
   _take(map, key, rel) { const left = (map.get(key) || []).filter(r => r !== rel); if (left.length) map.set(key, left); else map.delete(key); }
 
   // This folder's list or title changed: its node and those of the folders above it are made again when needed.

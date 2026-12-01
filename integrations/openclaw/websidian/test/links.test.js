@@ -31,7 +31,8 @@ describe('urls', () => {
   test('relativeNotePath: nested, relative, backslashes, outside', () => {
     assert.equal(relativeNotePath(path.join(vault, 'Folder', 'My Note.md'), vault), 'Folder/My Note.md');
     assert.equal(relativeNotePath('Folder/My Note.md', vault, vault), 'Folder/My Note.md');
-    assert.equal(relativeNotePath(vault.replace(/\//g, '\\') + '\\Folder\\My Note.md', vault), 'Folder/My Note.md');
+    // Only Windows separates folders with a backslash. Elsewhere it is part of a file's name.
+    if (process.platform === 'win32') assert.equal(relativeNotePath(vault.replace(/\//g, '\\') + '\\Folder\\My Note.md', vault), 'Folder/My Note.md');
     assert.equal(relativeNotePath(path.join(tmp, 'other.md'), vault), null);
     assert.equal(relativeNotePath(vault, vault), null);
   });

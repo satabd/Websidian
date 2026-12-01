@@ -2,13 +2,44 @@
 title: Work log
 tags: [websidian, log]
 aliases: [Changelog]
-updated: 2026-11-29
+updated: 2026-12-01
 order: 5
 description: What changed each session, newest first
 ---
 # Work log
 
 Newest first. One entry per working session: what changed, what was learned, what is next.
+
+## 2026-12-01 — everything left open after the watchdog
+
+- **Asked for:** "fix all": the open problems, missing tests and listed improvements. Nothing was downloaded, pushed or put on a live site. Everything used Node versions, Docker images and browsers that were already on the computer.
+- **Bugs found and fixed:**
+  - **Linux missed edits.** After a program replaced a file (as many editors, sync tools and git do), Node's recursive watcher never reported later edits to it. It could take 5 minutes to notice them. Now each folder has its own watch (`src/folderwatch.js`). The Docker image runs on Linux, so it had this bug too.
+  - **Windows folders mounted in Docker report nothing.** All four test changes went unheard. Websidian now recognises 9p, network and other shared file systems, and checks every minute. It does the same while a watcher that has heard nothing misses changes, or when Linux refuses some watches.
+  - **The host helper could stop the host's website.** In Node 24.22.1, `fetch` can stop the whole process when a connection closes during a slow download. The earlier helper crashed in 2 of 3 test runs. It now uses `node:http`/`https`.
+  - **Start-up sorted same-name notes again for each note.** With 5,000 `Services.md` files, building the index took 3.8 s and the public view 3.6 s. They now take 0.8 s and 0.6 s.
+  - **The keyboard lost its place** when the kit drew a menu or button again, and after "Show more" on Websidian's own site. Kit 1.2.1.
+  - **New folders were read several times:** 30 files in nested folders meant 120 checks. Now it's 30.
+  - **`npm test` didn't run on Node 20,** which is supported. `test/run.js` now lists the files.
+- **Added:**
+  - **Search in a worker thread** from 1,000 notes (`searchWorker`). Access is decided on the main thread and checked again just before the answer.
+  - **A saved index** for quicker starts (`saveIndex`, `src/indexstore.js`). It's off on sites with `access` unless the owner turns it on. Pages that such a site saved earlier are now removed at start.
+  - **`npm run check`** finds missing properties, broken links, private or wrong link targets, and dates that have run out. It only reads.
+  - **`npm run load` and `npm run browser`** keep the load test and the large-site browser check in the project.
+- **The test-process stop:** the same exit code (`0xC0000409`) happens **without any Websidian code**. A small `node:http` script stopped silently 46 times in 13,176 runs on Node 25.1.0, and 0 times in 13,083 on Node 24.22.1 (both native Windows ARM64). In the six runs whose output was kept, it stopped after the server began listening and before all answers were finished. So a running server can be affected. **Use Node 24 or another tested LTS version, not 25.1.0** ([[Known issues#Development]]).
+- **Result, 5,000 companies:** pages while 10 people search went from 95 to 5,054 a second. A start with the saved index takes 6.9 s instead of 15.3 s. The number of searches a second didn't improve (142 → 118).
+- **Checked:**
+  - Full suite on the final code, one run each: Windows with Node 25.1.0 and 24.22.1 (467 pass, 1 skipped), and Linux with Node 22 and 20 (467 pass, without the Open WebUI test). None failed, and no test process stopped.
+  - Before that, the committed code ran 34 times on Node 24.22.1 with no such stop. Each run had one failure: the `fetch` problem above, in a test. The test no longer uses `fetch`.
+  - Browsers: 22 checks each in Chrome 158, Firefox 146 and WebKit 26 (Safari's engine), with no page errors. They include keyboard use, names, landmarks and ids.
+  - Deliberate breaks: 35 in search, the saved index, sorting and the watchdog, plus the retry, the old `fetch` helper and the old Linux watcher. All are caught (the old helper in 2 of 3 runs). Two breaks in the saved index weren't caught at first: one had no effect and was replaced, and both cases got a test.
+  - The demo: company profile and guides, with no console errors.
+- **Learned:**
+  - Testing on the system people really use matters: the first Linux run found things that Windows could not show.
+  - An exit code of 0 can come from the last command, not the test. One "finished" run had never started.
+  - Three guesses about one failing test were wrong. A trace of each connection found the mistake, which was in the test.
+- **Not done:** editing by companies (14p) needs the owner's decisions first. Not tested: real Safari, a real screen reader, NFS/SMB drives, Docker on macOS, real Next.js, Vue or WordPress sites, real visitors, and a live site. The Node 24 used here is OpenAI's signed copy, not the one from nodejs.org.
+- **Next:** 14p, 14s, 14t and 14w — [[Improvements backlog]].
 
 ## 2026-11-29 (watchdog) — only changed files are processed
 

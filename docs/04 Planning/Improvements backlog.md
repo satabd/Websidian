@@ -2,7 +2,7 @@
 title: Improvements backlog
 tags: [websidian, planning]
 aliases: [Suggestions, Backlog]
-updated: 2026-11-29
+updated: 2026-12-01
 order: 3
 description: Suggestions ranked by value for effort
 ---
@@ -38,15 +38,12 @@ Suggestions ranked by value for effort. **P1** = next, **P2** = soon, **P3** = l
 | 14l | **Embed SSR helpers for PHP and Python**, and a Next.js App Router example in `integrations/ssr/` | Most host sites are not Express |
 | 14m | **Page security without Node** — signed, short-lived reader tokens, so PHP, Python or a static front end can say who is reading | Today it needs the Node gateway |
 | 14n | **Drawings through the gateway** — pass on the Excalidraw viewer safely | They don't show on pages that use `connect()` |
-| 14z | **Search in a worker thread** — build and run searches away from the main CPU core | New searches and page requests share one core: about 110–130 different questions a second with 5,000 companies ([[Known issues#Performance on large sites]]) |
-| 14o | **Save the index between starts** — keep what was read from each note, and after a restart read only the notes that changed. On sites with `access`, decide first how to protect it | Start-up takes 14.7 s with 5,000 companies |
-| 14w | **Test the watchdog on Linux, Docker mounts and network drives** | Only tested on Windows, on a local disk |
-| 14ab | **Find out why a test process sometimes stops** (0xC0000409) — repeat the full suite on an LTS version of Node and on Linux, with Windows crash dumps turned on | The cause is unknown, so a running server might be affected too ([[Known issues#Development]]) |
-| 14y | **Keep the load test and the large-site browser check** — add both as optional commands, so each change can be compared | They ran from temporary files on 2026-11-29 |
-| 14p | **Company editing** — let a company edit only its own folder, with a review step before publishing | Profiles are copied in by staff today |
-| 14q | **Check a company folder** — list missing fields, broken links and expired dates before it goes live | Mistakes show up only on the page |
-| 14r | **Browser tests in the project** — keep the 30 browser checks and the framework pages as an optional test command | They were run from temporary files on 2026-11-29 |
-| 14s | **Firefox, Safari and screen readers** for the embed kit | Only Chrome has been tested |
+| 14w | **Test the watchdog on real network drives (NFS, SMB) and Docker on macOS** | Local Linux and Windows folders in Docker were tested on 2026-12-01. The rest is recognised, but not tested |
+| 14ab | **Report the Node 25.1.0 stop (0xC0000409) to Node**, and repeat the comparison with the official Node 24 and a newer 25.x. Reporting it publicly needs the owner's approval | It happens without Websidian, but the exact fault isn't known ([[Known issues#Development]]) |
+| 14ac | **More search workers** — several copies of the index, or parts of it, each on its own CPU core | One worker keeps pages fast, but doesn't answer more searches. Each copy of the index needs more memory |
+| 14p | **Company editing** — let a company edit only its own folder, with a review step before publishing. **Needs decisions first:** how companies sign in, who approves changes, and whether a change is visible before that. It adds a new place for outside people to write, so it must stay separate from the team editor | Profiles are copied in by staff today. `npm run check` finds mistakes before they go live |
+| 14r | **The other browser tests in the project** — the 30 checks for starting, stopping and addresses, and the framework pages (`npm run browser` has the large-site and keyboard checks) | They were run from temporary files on 2026-11-29 |
+| 14s | **Real Safari and a real screen reader** for the embed kit. The older style, theme and framework checks have also run only in Chrome | Firefox and Safari's engine (WebKit) passed the 22 large-site checks on 2026-12-01. Automatic checks can't tell how it sounds to a listener |
 | 14t | **Next.js, Vue and WordPress examples**, and TypeScript types for the helper | Not tested on a real app |
 | 14u | **Theme colours in diagrams** — pass the theme to Mermaid and framed drawings | Diagrams are only light or dark |
 | 14v | **A search index for each group set** on sites with access rules | Search order still depends a little on hidden notes |

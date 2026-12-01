@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const yaml = require('js-yaml');
 const { resolveAccess, noteAccess, needsOf } = require('./access');
 const { VaultIndex, collator, byPath, compareOrder, folderTitle } = require('./vaultindex');
+const { watchFolders, sharedFolder } = require('./folderwatch');
 
 const NOTE_EXT = '.md';
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.bmp', '.avif']);
@@ -84,6 +85,7 @@ class Vault extends VaultIndex {
     this.auth = site.auth && (site.auth.users || site.auth.token) ? site.auth : null;
     this.access = resolveAccess(site.access, site.slug);   // per-reader rules (access.js), or null
     this.cacheKey = site.slug;   // render cache and search index; a reader's view has its own
+    this.saveIndex = site.saveIndex; // true or false; unset: kept, except with access rules (server.js)
     this.webhook = site.webhook || null;
     this.edit = site.edit;          // editor settings; resolved in editor.js against the global `edit`
     this.agents = site.agents;      // `false` turns the editor's agent panel off for this site
@@ -98,6 +100,7 @@ class Vault extends VaultIndex {
     this.contentGen = 0;             // goes up when any file changed
     this.rescanSeconds = Number(site.rescanSeconds) > 0 ? Number(site.rescanSeconds) : 0;   // fixed time between safety checks
     this.work = { scans: 0, checked: 0, read: 0, missed: 0 };   // what keeping up to date has cost (shown by tests and benchmarks)
+    this.store = null;               // what was read before the last restart (indexstore.js), if it is kept
     this._queue = Promise.resolve();
     this._waitingScan = null;
     this._pending = new Map();       // path from the watcher -> was it added, removed or renamed?
@@ -170,7 +173,7 @@ class Vault extends VaultIndex {
   }
   async _stat(rel) {
     this.work.checked++;
-    try { const st = await fsp.stat(path.join(this.root, rel)); return st.isFile() ? { mtimeMs: st.mtimeMs, size: st.size } : null; } catch { return null; }
+    try { const st = await fsp.stat(path.join(this.root, rel)); return st.isFile() ? { mtimeMs: st.mtimeMs, size: st.size, ctimeMs: st.ctimeMs } : null; } catch { return null; }
   }
 
   // Everything known under a path: the file itself, or all files below the folder.
@@ -184,6 +187,8 @@ class Vault extends VaultIndex {
   async _updateSome(list, deep) {
     if (list.includes('') || list.length > 1000) return this._scanAll(false);
     const found = new Map(), gone = new Set(), parents = new Map();
+    const walked = new Set();   // folders read with everything below them
+    const inWalked = rel => { for (let f = rel; f; f = f.slice(0, Math.max(0, f.lastIndexOf('/')))) if (walked.has(f)) return true; return false; };
     let snippets = false;
     for (const rel of list) {
       const parts = rel.split('/');
@@ -195,8 +200,9 @@ class Vault extends VaultIndex {
     }
     if (parents.size) {
       let rootReal; try { rootReal = await fsp.realpath(this.root); } catch { return this._scanAll(false); }
-      for (const [parent, names] of parents) {
-        if (parent && this.isExcluded(parent, true)) continue;
+      // The highest folders first, so what is below a new folder is read once.
+      for (const [parent, names] of [...parents].sort((a, b) => a[0].split('/').length * !!a[0] - b[0].split('/').length * !!b[0])) {
+        if (parent && (this.isExcluded(parent, true) || inWalked(parent))) continue;
         let entries;
         try {
           // The folder must be where its name says: not a link to another place, and not another spelling of
@@ -236,6 +242,7 @@ class Vault extends VaultIndex {
             if (known.length && !known.includes(at) && !deep(rel)) continue;
             const below = new Map();
             if (!await this._walk(at, below)) return this._scanAll(false);
+            walked.add(at);
             for (const [r, st] of below) found.set(r, st);
             for (const r of known) if (!below.has(r)) gone.add(r);
           }
@@ -256,7 +263,10 @@ class Vault extends VaultIndex {
       if (force === true || (force && force(rel)) || !old || old.mtimeMs !== st.mtimeMs || old.size !== st.size) changed.push([rel, st]);
     }
     const fresh = [];
-    await inBatches(changed, 32, async ([rel, st]) => { fresh.push(await this._entry(rel, st)); });
+    // The first time, notes that are still as they were before the restart are not read. After that, what
+    // somebody says has changed is always read.
+    const first = !this.indexGen && force !== true;
+    await inBatches(changed, 32, async ([rel, st]) => { fresh.push(await this._entry(rel, st, first)); });
 
     const changes = [];
     let touched = 0;
@@ -268,8 +278,10 @@ class Vault extends VaultIndex {
     }
     for (const rel of gone) {
       const isNote = this.notes.has(rel);
+      if (this.store && isNote) this.store.remove(rel);
       if (isNote || this.files.has(rel)) { changes.push({ rel, isNote, next: null }); touched++; }
     }
+    if (first && this.store) { const there = new Set(fresh.map(n => n.rel)); this.store.keep(rel => there.has(rel)); }
     if (touched) this.contentGen++;
     const before = this.listHash;
     if (changes.length) this._commit(changes);
@@ -308,20 +320,27 @@ class Vault extends VaultIndex {
 
   // What is known about one file. `sig` stands for everything another page can show about it: when only the
   // text of a note changes, it stays the same.
-  async _entry(rel, st) {
+  async _entry(rel, st, trustSaved = false) {
     const name = rel.slice(rel.lastIndexOf('/') + 1), ext = path.extname(name).toLowerCase();
     const n = { rel, abs: path.join(this.root, rel), base: path.basename(name, ext), name, ext, mtimeMs: st.mtimeMs, size: st.size, folder: rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '', sig: '', links: [] };
     if (ext === NOTE_EXT) {
-      this.work.read++;
-      let data = {}, links = [], tags = [], access = null, head = '';
-      try {
-        const src = await fsp.readFile(n.abs, 'utf8');
-        const parsed = parseFrontmatter(src); data = parsed.data;
-        head = src.slice(0, src.length - parsed.body.length);
-        links = extractLinkTargets(parsed.body);
-        tags = extractTags(parsed.body, data);
-        access = this.access ? noteAccess(data, src) : null;
-      } catch { access = []; head = '\0unreadable'; /* keep defaults; readable by nobody on a site with access rules */ }
+      let got = trustSaved && this.store ? this.store.get(rel, st) : null;
+      if (!got) {
+        this.work.read++;
+        const now = Date.now();
+        let data = {}, links = [], tags = [], access = null, head = '', ok = true;
+        try {
+          const src = await fsp.readFile(n.abs, 'utf8');
+          const parsed = parseFrontmatter(src); data = parsed.data;
+          head = src.slice(0, src.length - parsed.body.length);
+          links = extractLinkTargets(parsed.body);
+          tags = extractTags(parsed.body, data);
+          access = this.access ? noteAccess(data, src) : null;
+        } catch { ok = false; access = []; head = '\0unreadable'; /* keep defaults; readable by nobody on a site with access rules */ }
+        got = { data, links, tags, access, sig: crypto.createHash('sha1').update(JSON.stringify([head, links, tags, access])).digest('base64') };
+        if (this.store) this.store.set(rel, st, ok ? got : null, now);
+      }
+      const { data, links, tags, access } = got;
       n.data = data; n.tags = tags; n.links = links; n.access = access;
       n.title = frontmatterTitle(data.title, n.base);
       // An Excalidraw drawing note: embedded with ![[…]] and opened through the
@@ -331,7 +350,7 @@ class Vault extends VaultIndex {
         || (this.onlyPublished && data.publish !== true)
         || data.publish === false;
       n.hidden = n.unpublished || n.drawing;
-      n.sig = crypto.createHash('sha1').update(JSON.stringify([head, links, tags, access])).digest('base64');
+      n.sig = got.sig;
     }
     if (this.access) n.needs = needsOf(this.access, rel, n.access);   // null: everybody may read it
     return n;
@@ -527,7 +546,10 @@ class Vault extends VaultIndex {
   // some Docker mounts, a flood of changes), so a safety check compares all files from time to time: after one
   // minute, then less and less often (every five minutes) as long as it finds nothing the watchdog missed. When
   // it does find something, it goes back to once a minute. Set `rescanSeconds` on a site for a fixed time.
+  // Where the watchdog may hear nothing (network drives, and Windows folders in Docker), it stays at once a minute.
   watch() {
+    this._shared = sharedFolder(this.root);
+    if (this._shared && !this.rescanSeconds) console.log(`[${this.slug}] ${this.root} is on ${this._shared}, where changes may not be reported; checking all files every minute`);
     this._openWatcher();
     this._every = 60;
     this._planCheck();
@@ -543,25 +565,39 @@ class Vault extends VaultIndex {
   _openWatcher() {
     if (this._watcher) { try { this._watcher.close(); } catch { /* already gone */ } }
     this._watcher = null;
-    try {
-      this._watcher = fs.watch(this.root, { recursive: true }, (type, name) => this._heard(type, name));
-      this._watcher.on('error', () => { this._watcher = null; this._every = 60; this._planCheck(); });
-    } catch (e) {
-      if (!this._warned) console.warn(`[${this.slug}] fs.watch unavailable (${e.message}); checking all files every minute instead`);
+    const warn = e => {
+      if (!this._warned) console.warn(`[${this.slug}] cannot watch every folder (${e.message}); checking all files every minute instead`);
       this._warned = true;
-    }
+    };
+    try {
+      // Windows and macOS watch a whole tree themselves. Elsewhere Node imitates that and loses track of
+      // replaced files, so each folder is watched instead (folderwatch.js).
+      if (process.platform === 'win32' || process.platform === 'darwin') {
+        this._watcher = fs.watch(this.root, { recursive: true }, (type, name) => this._heard(type, name));
+        this._watcher.on('error', () => { this._watcher = null; this._every = 60; this._planCheck(); });
+      } else {
+        const w = this._watcher = watchFolders(this.root, {
+          skip: rel => this._ignored(rel),
+          heard: (type, rel) => this._heard(type, rel),
+          failed: e => { warn(e); this._every = 60; this._planCheck(); },
+        });
+        w.ready.catch(e => { if (this._watcher !== w) return; warn(e); w.close(); this._watcher = null; this._every = 60; this._planCheck(); });
+      }
+    } catch (e) { warn(e); }
+  }
+
+  // Not part of the site: .git, .trash, a cache… Only Obsidian's CSS snippets matter.
+  _ignored(rel) {
+    if (rel.split('/').some(p => p.startsWith('.'))) return !/^\.obsidian(\/snippets(\/|$)|\/appearance\.json$|$)/.test(rel);
+    return this.isExcluded(rel, false);
   }
 
   _heard(type, name) {
     if (this._closed) return;
     // No name: the system lost track of what changed.
     const rel = name == null ? '' : toPosix(String(name));
-    if (rel) {
-      // Not part of the site: .git, .trash, a cache… Only Obsidian's CSS snippets matter.
-      if (rel.split('/').some(p => p.startsWith('.')) && !/^\.obsidian(\/snippets(\/|$)|\/appearance\.json$|$)/.test(rel)) return;
-      if (this.isExcluded(rel, false) && !rel.startsWith('.obsidian')) return;
-    }
-    this._lastEvent = Date.now();
+    if (rel && this._ignored(rel)) return;
+    this._lastEvent = Date.now(); this._hears = true; this._deaf = false;
     this._pending.set(rel, this._pending.get(rel) || type === 'rename');
     // The first change starts the clock and later ones do not reset it, so constant writing cannot hold it back.
     if (!this._eventTimer) this._eventTimer = setTimeout(() => { this._eventTimer = null; this._handle().catch(e => { console.warn(`[${this.slug}] update failed: ${e.message}`); this.scan().catch(() => {}); }); }, 300);
@@ -569,11 +605,13 @@ class Vault extends VaultIndex {
 
   async _handle() {
     const heard = this._pending; this._pending = new Map();
+    // With one watch per folder: first watch what has appeared, then read it.
+    if (this._watcher && this._watcher.refresh) for (const [rel, renamed] of heard) if (rel && renamed && this._watcher && this._watcher.refresh) await this._watcher.refresh(rel);
     const isNew = [...heard].filter(([rel, renamed]) => rel && renamed && !this.dirs.has(rel)).map(([rel]) => rel);
     await this.update(heard.keys(), { deep: rel => heard.get(rel) === true });
     // A folder that has just appeared may still be filling up, and on Linux its first files can come before its
     // own watch. Look at it again a little later.
-    const folders = isNew.filter(rel => this.dirs.has(rel));
+    const folders = isNew.filter(rel => this.dirs.has(rel) && !isNew.some(up => rel.startsWith(up + '/')));   // the highest ones cover the rest
     if (folders.length && !this._closed) {
       this._settling = this._settling || new Set();
       for (const ms of [2000, 10000]) {
@@ -587,7 +625,7 @@ class Vault extends VaultIndex {
   _planCheck() {
     clearTimeout(this._checkTimer);
     if (this._closed) return;
-    this._checkTimer = setTimeout(() => this._check(), (this.rescanSeconds || (this._watcher ? this._every : 60)) * 1000);
+    this._checkTimer = setTimeout(() => this._check(), (this.rescanSeconds || (this._watcher && this._watcher.complete !== false ? this._every : 60)) * 1000);
     if (this._checkTimer.unref) this._checkTimer.unref();
   }
   async _check() {
@@ -597,9 +635,10 @@ class Vault extends VaultIndex {
     if (found && !busy) {
       this.work.missed += found;
       this._every = 60;
+      this._deaf = !this._hears;   // it has not reported a single change so far
       this._openWatcher();   // it may be watching a folder that was replaced
     } else {
-      this._every = Math.min(300, this._every * 2);
+      this._every = this._shared || this._deaf ? 60 : Math.min(300, this._every * 2);
       if (!this._watcher) this._openWatcher();
     }
     this._planCheck();
