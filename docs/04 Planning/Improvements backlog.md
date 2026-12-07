@@ -2,7 +2,7 @@
 title: Improvements backlog
 tags: [websidian, planning]
 aliases: [Suggestions, Backlog]
-updated: 2026-12-01
+updated: 2026-12-07
 order: 3
 description: Suggestions ranked by value for effort
 ---
@@ -44,7 +44,9 @@ Suggestions ranked by value for effort. **P1** = next, **P2** = soon, **P3** = l
 | 14p | **Company editing** — let a company edit only its own folder, with a review step before publishing. **Needs decisions first:** how companies sign in, who approves changes, and whether a change is visible before that. It adds a new place for outside people to write, so it must stay separate from the team editor | Profiles are copied in by staff today. `npm run check` finds mistakes before they go live |
 | 14r | **The other browser tests in the project** — the 30 checks for starting, stopping and addresses, and the framework pages (`npm run browser` has the large-site and keyboard checks) | They were run from temporary files on 2026-11-29 |
 | 14s | **Real Safari and a real screen reader** for the embed kit. The older style, theme and framework checks have also run only in Chrome | Firefox and Safari's engine (WebKit) passed the 22 large-site checks on 2026-12-01. Automatic checks can't tell how it sounds to a listener |
-| 14t | **Next.js, Vue and WordPress examples**, and TypeScript types for the helper | Not tested on a real app |
+| 14t | **Next.js, Vue and WordPress examples**, and TypeScript types for the helper | The RumailaHub pilot needed its own small types file (`websidian-ssr.d.cts`) |
+| 14ad | **Turn the RumailaHub pilot into a reviewed PR** — company members' own groups (`company:<folder>`), the Arabic note on the Arabic page, styles that match the profile, and an explicit folder field instead of the slug, which changes when a company is renamed. **Needs satabd's decision first** | The pilot works on a throwaway database. It isn't reviewed or tested with real companies |
+| 14ae | **A host-side folder filter in the helper**: `connect({ allow: folder => … })` for pages, data, files and the sitemap | The RumailaHub pilot needed about 40 lines of its own code for this |
 | 14u | **Theme colours in diagrams** — pass the theme to Mermaid and framed drawings | Diagrams are only light or dark |
 | 14v | **A search index for each group set** on sites with access rules | Search order still depends a little on hidden notes |
 | 14h | **Embed kit: versioned asset URLs** — print the kit's URL with a content hash (or serve `/_static/` without `immutable` for the kit) | Hosts forget `?v=`, and readers keep an old kit for a week |

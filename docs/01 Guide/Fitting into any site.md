@@ -1,7 +1,7 @@
 ---
 title: Fitting into any site
 tags: [websidian, guide, embed, themes]
-updated: 2026-12-01
+updated: 2026-12-07
 order: 13
 description: Themes that follow the main site, and how to set up the embed kit on each kind of site, with the mistakes to avoid
 ---
@@ -27,6 +27,26 @@ The checks above ran in Chrome only. On 2026-12-01, the 22 large-site and keyboa
 
 > [!warning] Replace an older copy of the helper
 > In Node 24.22.1, copies of `websidian-ssr.cjs` from before 2026-12-01 can stop the host's whole process while a visitor downloads slowly ([[Known issues#Development]]).
+
+> [!success] Bundled servers (2026-12-07)
+> The helper now works in a server bundled as ES modules (esbuild, Vite SSR) on Node 20.16, 22.3 and newer. Older copies crash there.
+
+## A real app: the RumailaHub pilot
+
+On 2026-12-07 the kit's server side was added to RumailaHub's real code (React and Express, bundled by esbuild). It is a local branch, `pilot/websidian-company-profiles`, not reviewed and not deployed.
+
+| What | How |
+|---|---|
+| Profile page | Its first HTML carries the company folder's main note, projects and photos (`enrich`). RumailaHub keeps its own title, canonical link and JSON-LD |
+| React app | The same HTML from `GET /api/companies/:publicId/files` in a "From the company's files" section |
+| One page per note | `/company-files/<slug>/<note>` (`pages()`), with title, description, canonical and Open Graph tags. Its company breadcrumb links to the profile |
+| Sitemap | `/company-files/sitemap.xml`, named in `robots.txt` |
+| Images and files | Through `/_vault/` (`gateway`), as the visitor. Websidian stays on the internal network |
+| Which companies | Only folders of **listed** companies. Everything else returns 404, including the list of all folders and search across folders |
+
+It took one copied file (the helper), about 200 lines of server code, and small edits to the profile page and the SEO hooks. Private and members-only notes answer exactly like missing notes.
+
+**Not tested:** a signed-in company member, the Arabic page, real companies, or the real server.
 
 **Not tested:** Safari itself, real screen readers, a real Next.js, Vue, Angular, Svelte, Turbo or htmx app, a live WordPress site, and any live site.
 
@@ -83,7 +103,7 @@ Try it: `npm run demo:embed`, then <http://127.0.0.1:8094/themes.html>.
 
 ## Set up by kind of site
 
-The helper is one file, `integrations/ssr/websidian-ssr.cjs`. It works with `require` and with `import { connect } from './websidian-ssr.cjs'`, also in `"type": "module"` projects. It needs Node 18 or newer and has no TypeScript types. Put your **session middleware before it**.
+The helper is one file, `integrations/ssr/websidian-ssr.cjs`. It works with `require` and with `import { connect } from './websidian-ssr.cjs'`, also in `"type": "module"` projects. It needs Node 18 or newer, or Node 20.16 or 22.3 in a server bundled as ES modules. It has no TypeScript types. Put your **session middleware before it**.
 
 | Your site | What to add |
 |---|---|

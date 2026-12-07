@@ -1,7 +1,7 @@
 ---
 title: Testing
 tags: [websidian, internals]
-updated: 2026-12-01
+updated: 2026-12-07
 order: 4
 description: Running and extending the suite
 ---
@@ -103,7 +103,7 @@ Don't use `fetch` in tests for large answers that aren't read at once: in Node 2
 
 ## Reviews and attacks
 - `test/robust.test.js` (ports 28200–28799) repeats the attacks from the 2026-11-29 security review: crashing requests and notes, scans during requests, slow text (3 s limit for each input), huge embeds, and traces of hidden files.
-- `test/embed-host.test.js` runs the host helper against a stand-in server that can fail or hang. It covers unusual HTML, several vaults, non-English addresses, wrong settings, outages and ES modules.
+- `test/embed-host.test.js` runs the host helper against a stand-in server that can fail or hang. It covers unusual HTML, several vaults, non-English addresses, wrong settings, outages and ES modules, including a server bundled as ES modules where `require` throws.
 - **Not in `npm test`:** the framework checks in [[Fitting into any site#What was tested]]. They used temporary installs of the frameworks and Chrome, and aren't stored in the project ([[Improvements backlog]], 14r).
 
 > [!tip] Read what your tests expect

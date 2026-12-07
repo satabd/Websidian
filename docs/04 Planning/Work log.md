@@ -2,13 +2,31 @@
 title: Work log
 tags: [websidian, log]
 aliases: [Changelog]
-updated: 2026-12-01
+updated: 2026-12-07
 order: 5
 description: What changed each session, newest first
 ---
 # Work log
 
 Newest first. One entry per working session: what changed, what was learned, what is next.
+
+## 2026-12-07 — a pilot in the real RumailaHub app
+The ask: is Websidian ready for search engines, does it fit into real sites easily, and how would RumailaHub's public pages use it?
+
+- **The pilot** is a local branch of RumailaHub, `pilot/websidian-company-profiles` (not pushed). It is off unless `WEBSIDIAN_SERVER` is set. A listed company can have a folder in a Websidian site, named by its slug:
+  - The profile page's first HTML carries the folder's main note, projects and photos. RumailaHub keeps its own title, canonical link and JSON-LD.
+  - The React profile shows the same HTML in a "From the company's files" section.
+  - `/company-files/<slug>/<note>` is a server-rendered page for each note. `/company-files/sitemap.xml` lists these pages, and `robots.txt` names that sitemap.
+  - Images and files go through RumailaHub's `/_vault/` gateway, so Websidian stays on the internal network.
+- **Found in the pilot:** Websidian serves every folder in the site, but RumailaHub must decide which companies are public. The pilot lets through only folders of listed companies. Pending, rejected and hidden companies, the list of all folders, and search across folders return 404.
+- **Fixed in Websidian:** the helper crashed in a server bundled as ES modules (esbuild, as RumailaHub's `npm run build` does): `Dynamic require of "fs" is not supported`. It now loads Node's own modules with `process.getBuiltinModule` when that exists. There's a new test in `test/embed-host.test.js`. It failed with the old code.
+- **Tested:**
+  - 23 checks of what a crawler sees on a throwaway database with one invented company. When the company was unlisted, 4 more checks passed. Removing the folder guard made 3 checks fail.
+  - The production build serves the same pages.
+  - RumailaHub's `tsc` passed, along with 229 SEO and companies tests and 133 client tests for the profile page.
+  - The profile was checked in a browser, with photos loading and no console errors.
+  - Websidian's full suite had 468 passes, 1 skip and 0 failures, on Windows with Node 25.1.0.
+- **Not tested:** a signed-in member, the Arabic page, a real company, the real server, or the look against RumailaHub's design. Note pages served by the helper alone show Mermaid diagrams as code.
 
 ## 2026-12-01 — everything left open after the watchdog
 

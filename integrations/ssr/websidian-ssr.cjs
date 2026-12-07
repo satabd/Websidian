@@ -37,10 +37,14 @@
 //
 // Lower-level: `prerender({ src, path })` returns Websidian's answer; `fill(template, page, opts)` returns the HTML.
 
-const fs = require('fs');
-const zlib = require('zlib');
-const { pipeline } = require('stream');
-const gzip = require('util').promisify(zlib.gzip);
+// Node's own modules. A server bundled as ES modules (esbuild, Vite SSR) has no `require` that works:
+// process.getBuiltinModule (Node 20.16 and 22.3 on) does the same job there.
+const builtin = typeof process.getBuiltinModule === 'function' ? name => process.getBuiltinModule(name) : name => require(name);
+const fs = builtin('fs');
+const zlib = builtin('zlib');
+const { pipeline } = builtin('stream');
+const gzip = builtin('util').promisify(zlib.gzip);
+const http = builtin('http'), https = builtin('https');
 
 const VERSION = 2;
 const cache = new Map();   // request URL → { at, etag, json }
@@ -67,7 +71,7 @@ const agents = {};
 function request(url, { method = 'GET', headers = {}, redirect = 'error', signal } = {}) {
   const target = new URL(url);
   if (target.protocol !== 'http:' && target.protocol !== 'https:') return Promise.reject(new Error('only http and https addresses work: ' + target.protocol));
-  const lib = require(target.protocol === 'https:' ? 'https' : 'http');
+  const lib = target.protocol === 'https:' ? https : http;
   const agent = agents[target.protocol] || (agents[target.protocol] = new lib.Agent({ keepAlive: true, scheduling: 'lifo' }));
   const ask = again => new Promise((resolve, reject) => {
     // With several addresses to try ("localhost"), the message can be empty; the code is there.

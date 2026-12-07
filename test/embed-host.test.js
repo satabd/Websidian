@@ -309,3 +309,22 @@ test('works with require, with import, and in an ES module project', () => {
     assert.equal(execFileSync(process.execPath, [path.join(dir, 'app.js')], { encoding: 'utf8' }).trim(), 'true');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('works inside a server bundled as ES modules, where require() throws (esbuild, Vite SSR)', { skip: typeof process.getBuiltinModule !== 'function' && 'needs Node 20.16 or 22.3' }, () => {
+  // What esbuild puts in place of require() in an ESM bundle: found in RumailaHub's production build (2026-12-07).
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wsd-bundle-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'app.mjs'), `import fs from 'node:fs'; import http from 'node:http';
+const src = fs.readFileSync(${JSON.stringify(FILE)}, 'utf8');
+const require = x => { throw new Error('Dynamic require of "' + x + '" is not supported'); };
+const module = { exports: {} };
+new Function('module', 'exports', 'require', src)(module, module.exports, require);
+const { connect, _request } = module.exports;
+const s = http.createServer((q, r) => r.end('ok')).listen(0, '127.0.0.1', async () => {
+  const r = await _request('http://127.0.0.1:' + s.address().port + '/');
+  console.log(typeof connect, r.status, await r.text()); s.close();
+});
+`);
+    assert.equal(execFileSync(process.execPath, [path.join(dir, 'app.mjs')], { encoding: 'utf8' }).trim(), 'function 200 ok');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

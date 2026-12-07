@@ -1,7 +1,7 @@
 ---
 title: Known issues
 tags: [websidian, reference, issues]
-updated: 2026-12-01
+updated: 2026-12-07
 order: 3
 description: Limits and gotchas, stated plainly
 ---
@@ -127,6 +127,8 @@ Limits that remain:
 - **Server-rendered notes leave out frames, SVG and other raw HTML** that isn't on the allowed list. The kit shows what it allows once it runs. Mermaid shows as text until then.
 - **The kit still allows ordinary raw HTML** such as frames and forms from a trusted vault. Use `untrusted: true` when other people write the notes.
 - **Without server-side rendering, content is drawn in the browser.** A search engine that does not run scripts sees an empty content area. Set `embed.publicBase` and render on the host's server — [[Embedding in your website#Search engines (server-side rendering)]].
+- **Pages rendered by the helper alone show diagrams as code.** A `pages()` template without the kit's script has no Mermaid, so a diagram is shown as its source. Load the kit on that page to draw diagrams.
+- **A Websidian site serves every folder in it.** When the host decides which records are public, as RumailaHub decides which companies are listed, the host must let through only those folders, including their `sitemap.xml` entries. See [[Fitting into any site#A real app: the RumailaHub pilot]].
 - **Server-side rendering needs a server on the host.** The helper is for Node; other stacks call `_embed/prerender` themselves. A purely static host (plain HTML files on a CDN) can't render per URL.
 - **Before the script runs, kit text in links takes the host's link colour.** The script is what reads the host's text colour (`--wsd-ink`), so server-rendered card titles show in the link colour until it loads. Set `--wsd-fg` on the host to avoid it.
 - **Server-side rendering fills breadcrumbs, TOC, backlinks, the default pager, `follow` cards and text fields** — not the navigation tree or tabs, search, progress, `sequence="tree"` pagers or computed fields (`minutes`, `words`, `modified`). Those appear when the script runs; the sitemap covers discovery.
@@ -140,6 +142,7 @@ Limits that remain:
 
 ## Development
 - **Node 25.1.0 on Windows ARM64 sometimes stops by itself (`0xC0000409`). Don't use it for a live site.** It was first seen as a test process that stopped before its tests (5 full runs on 2026-11-29; 2 of the last 13). On 2026-12-01 the same code appeared **without any Websidian code**: a small `node:http` script stopped silently 46 times in 13,176 runs on Node 25.1.0, and 0 times in 13,083 on Node 24.22.1. The six stopped runs whose output was kept had started to listen but hadn't finished their first 20 answers. A version that kept the server open longer had 0 stops in 890 runs, too few to say it's safe. A second fault is loud (`Assertion failed … async.c`): it appears when a program that used `fetch` ends with `process.exit`, 39 times in 1,250 runs on Node 25.1.0 and 0 in 1,111 on 24.22.1. The exact fault in Node isn't known, and other 25.x versions weren't tested. The Node 24 copy is the one OpenAI ships and signs, so an official copy from nodejs.org hasn't been tested. Run Websidian under something that restarts it.
+- **Copies of the helper from before 2026-12-07 crash in a server bundled as ES modules** (esbuild, Vite SSR), with `Dynamic require of "fs" is not supported`. The current helper works there on Node 20.16, 22.3 and newer.
 - **In Node 24.22.1, `fetch` can stop the whole process** (`assert(!this.paused)`) when the server closes the connection before the program has read everything. It also happens without Websidian code, and Node 25.1.0 passed the same tests. The host helper no longer uses `fetch`, so **copy the new `websidian-ssr.cjs` to your host sites**. The OpenClaw plugin's health check and the Anthropic library in writing help still use `fetch`. They weren't seen to fail. Other code on your host that uses `fetch` can have the same problem.
 - **Parallel Claude sessions share one working folder** and can overwrite each other's files. The project is in git now (<https://github.com/satabd/Websidian>), so there is an undo; a worktree per session is still recommended — [[Improvements backlog]].
 - **`git add -A` sweeps up the other session's work.** It happened on 2026-09-16: commit `9fc6734` carries a parallel session's Hermes installer without mentioning it. Stage explicitly, or use a worktree.

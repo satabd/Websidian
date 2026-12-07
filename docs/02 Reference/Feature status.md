@@ -1,7 +1,7 @@
 ---
 title: Feature status
 tags: [websidian, reference, status]
-updated: 2026-12-01
+updated: 2026-12-07
 order: 1
 description: Done, partial, in progress, missing
 ---
@@ -25,6 +25,7 @@ description: Done, partial, in progress, missing
 | Embed mode for iframes | ✅ | [[Embedding in your website]] |
 | **Embed kit**: the vault as the content of any web page — `<websidian-vault>` plus nav (tree, tabs, list), search, TOC, breadcrumbs, pager, backlinks, cards, fields, progress, single notes and sections; hash / query / path routing; `_embed/site.json`, `_embed/page` (+ HTML fragment); CORS per site | ✅ | Browser-tested 2026-11-18 in six host pages on another origin (docs, wiki, course, help centre, landing page, reader) plus `layout="full"`, on this vault, `demo/academy` and the demo vault: navigation, deep links with anchors, search and hotkeys, KaTeX, Mermaid (light and dark), code, Bases, Arabic RTL, Excalidraw (framed), progress, phone width — [[Embedding in your website#The embed kit (inline)]] |
 | **Embed kit: search engines** — `embed.publicBase`, `_embed/prerender`, host-URL canonical and sitemap, hreflang, JSON-LD; `integrations/ssr/websidian-ssr.cjs` fills the host's page; the kit adopts the server's article without a second request | ✅ | Browser-tested 2026-11-18 on the RumailaHub mockup at `/guides/…`: JavaScript off (guide, TOC, related guides, cards, Arabic RTL, 404) and on (no refetch, breadcrumbs, back, EN ⇄ ع); `test/embed-ssr.test.js` — [[Embedding in your website#Search engines (server-side rendering)]] |
+| **Pilot in a real app: RumailaHub company profiles** — server-rendered company files in the profile's first HTML, a React section, one page per note, a filtered sitemap, the gateway for images; only listed companies' folders. Local branch `pilot/websidian-company-profiles` of RumailaHub | 🟡 | 2026-12-07: crawler checks, an unlisted company, the production build, RumailaHub's `tsc` and SEO tests, and a browser check, on a throwaway database with an invented company. Not reviewed, not merged, nothing deployed — [[Fitting into any site#A real app: the RumailaHub pilot]] |
 | **Embed kit: page parts** — `websidian-list` (your own template), `websidian-files` (gallery and downloads), `headless` vaults, `./` paths, optional notes, links from fields; all filled on the host's server too; `schema:` describes a page as an Organization, Person or Course | ✅ 2026-11-29, browser-tested on sample companies | [[Page parts and page security]] |
 | **Page security: per-reader access** — `access` rules, reader identity from the host, filtered views, and `connect()` (gateway, pages, enrich) | ✅ 2026-11-29, browser-tested as five users on sample companies. Not installed on a live site | [[Page parts and page security#Page security]] |
 | **Themes for embedded content** — `data-wsd-theme` (`host` follows the main site, five ready-made themes, your own), `<websidian-theme>` picker, `Websidian.setTheme()` | ✅ 2026-11-29, browser-tested with real CSS frameworks | [[Fitting into any site#Themes]] |
