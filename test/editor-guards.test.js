@@ -10,7 +10,7 @@ const { spawn } = require('child_process');
 const { makeVault } = require('./helpers');
 const { isProtected, memoryWarnings, resolveConfig, DEFAULT_PROTECT } = require('../src/editor');
 
-const PORT = 23080 + Math.floor(Math.random() * 1000);
+const PORT = 35000 + Math.floor(Math.random() * 400);
 let tmp, outside, proc, logLines = '', junction = false;
 const url = p => `http://127.0.0.1:${PORT}${p}`;
 const api = (method, p, body) => fetch(url(p), { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { 'content-type': 'application/json', 'x-requested-with': 'test', authorization: 'Bearer tok' }, redirect: 'manual' });

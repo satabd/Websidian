@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work with us · Brew & Co.</title>
+<link rel="stylesheet" href="http://127.0.0.1:8093/_static/websidian-embed.css?v=15">
+<script src="http://127.0.0.1:8093/_static/websidian-embed.js?v=15" defer></script>
+<script src="switcher.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* A marketing page. The copy is the brand's; the facts (recipes, glossary, the training path) are pulled
+     live from the training vault with <websidian-note>, so they never drift from what staff are taught. */
+  :root { --bean: #1f130c; --cream: #fbf6ef; --roast: #c2410c; --gold: #f59e0b; --soft: #7a6555; --wsd-accent: var(--roast); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.65 Inter, system-ui, sans-serif; color: var(--bean); background: var(--cream); }
+  h1, h2, h3 { font-family: Fraunces, Georgia, serif; letter-spacing: -.01em; }
+  .nav { display: flex; align-items: center; gap: 24px; max-width: 1180px; margin: 0 auto; padding: 22px 28px; }
+  .nav .brand { font: 900 22px Fraunces, serif; margin-inline-end: auto; } .nav .brand span { color: var(--gold); }
+  .nav a { color: var(--bean); text-decoration: none; font-weight: 600; font-size: 15px; }
+  .nav .apply { background: var(--bean); color: var(--cream); padding: 10px 18px; border-radius: 999px; }
+  .hero { max-width: 1180px; margin: 0 auto; padding: 50px 28px 70px; display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
+  .hero h1 { font-size: clamp(42px, 6vw, 78px); line-height: .98; margin: 0 0 20px; font-weight: 900; }
+  .hero h1 em { color: var(--roast); font-style: normal; }
+  .hero p { font-size: 20px; color: var(--soft); max-width: 520px; margin: 0 0 26px; }
+  .hero .ctas a { display: inline-block; margin-inline-end: 10px; padding: 14px 24px; border-radius: 999px; font-weight: 700; text-decoration: none; }
+  .hero .primary { background: var(--roast); color: #fff; } .hero .ghost { border: 2px solid var(--bean); color: var(--bean); }
+  .hero .art { aspect-ratio: 1; border-radius: 40% 60% 55% 45% / 50% 40% 60% 50%; background: url(http://127.0.0.1:8093/academy/attachments/cover-espresso.svg) center / cover; box-shadow: 0 40px 80px rgba(31, 19, 12, .25); }
+  section.band { padding: 80px 28px; }
+  .inner { max-width: 1180px; margin: 0 auto; }
+  .eyebrow { font-weight: 700; color: var(--roast); text-transform: uppercase; letter-spacing: .14em; font-size: 13px; }
+  .band h2 { font-size: clamp(30px, 4vw, 46px); margin: 6px 0 14px; }
+  .band .lead { font-size: 19px; color: var(--soft); max-width: 680px; margin: 0 0 34px; }
+  .dark { background: var(--bean); color: var(--cream); } .dark .lead { color: #d6c3ad; } .dark .eyebrow { color: var(--gold); }
+  .path-card { background: #fff; color: var(--bean); border-radius: 24px; padding: 26px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .term { background: #fff; border-radius: 20px; padding: 22px 24px; box-shadow: 0 12px 30px rgba(31, 19, 12, .06); --wsd-measure: none; }
+  .term .wsd-doc h2 { border: 0; margin: 0 0 6px; padding: 0; font-size: 22px; color: var(--roast); }
+  .term .wsd-doc p { margin: 0; color: var(--soft); font-size: 16px; }
+  .menu { background: #fff; border-radius: 24px; padding: 10px 26px 4px; box-shadow: 0 20px 50px rgba(31, 19, 12, .08); }
+  .quote { font: 700 clamp(24px, 3vw, 34px)/1.3 Fraunces, serif; max-width: 860px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
+  .last { background: #fff; border-radius: 24px; padding: 24px 28px; color: var(--bean); }
+  .note-src { font-size: 12px; color: var(--soft); margin-top: 10px; } .dark .note-src { color: #b49a80; }
+  .note-src code { background: #0000000d; padding: 1px 6px; border-radius: 5px; }
+  footer { text-align: center; padding: 40px; color: var(--soft); font-size: 14px; }
+  @media (max-width: 900px) { .hero, .split { grid-template-columns: minmax(0, 1fr); } .grid3 { grid-template-columns: minmax(0, 1fr); } .hero .art { max-width: 360px; } .nav a:not(.apply) { display: none; } }
+</style>
+</head>
+<body>
+<nav class="nav"><span class="brand">Brew <span>&amp;</span> Co.</span><a href="#">Cafés</a><a href="#">Story</a><a href="academy.html">Academy</a><a class="apply" href="#">Apply now</a></nav>
+
+<header class="hero">
+  <div>
+    <h1>Pour your <em>first</em> heart in week one.</h1>
+    <p>We train every new barista from scratch. Three modules, real machines, a shift lead beside you — and a course you can open on your phone before your first shift.</p>
+    <div class="ctas"><a class="primary" href="#">See open roles</a><a class="ghost" href="academy.html">Peek at the course</a></div>
+  </div>
+  <div class="art" role="img" aria-label="Espresso illustration"></div>
+</header>
+
+<section class="band dark">
+  <div class="inner">
+    <div class="eyebrow">Your first month</div>
+    <h2>The path, straight from our training course</h2>
+    <p class="lead">This diagram is not a picture on the page: it is the “The path” section of the course's welcome note, rendered live.</p>
+    <div class="path-card">
+      <websidian-note src="http://127.0.0.1:8093/academy/" path="Welcome" section="The path" hide-title></websidian-note>
+    </div>
+    <div class="note-src">Source: <code>Welcome.md › The path</code></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="inner">
+    <div class="eyebrow">Talk like a barista</div>
+    <h2>Three words you'll use on day one</h2>
+    <p class="lead">Each card is one heading of the course glossary.</p>
+    <div class="grid3">
+      <div class="term"><websidian-note src="http://127.0.0.1:8093/academy/" path="Glossary" section="Dialling in"></websidian-note></div>
+      <div class="term"><websidian-note src="http://127.0.0.1:8093/academy/" path="Glossary" section="Microfoam"></websidian-note></div>
+      <div class="term"><websidian-note src="http://127.0.0.1:8093/academy/" path="Glossary" section="Brew ratio"></websidian-note></div>
+    </div>
+    <div class="note-src">Source: <code>04 Reference/Glossary.md</code></div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="inner split">
+    <div>
+      <div class="eyebrow">The menu, as you'll learn it</div>
+      <h2>Every drink, every measure</h2>
+      <p class="lead">When the recipes change in the training vault, this table changes here too. Nobody edits the website.</p>
+    </div>
+    <div class="menu"><websidian-note src="http://127.0.0.1:8093/academy/" path="Drink recipes" hide-title></websidian-note></div>
+  </div>
+</section>
+
+<section class="band dark">
+  <div class="inner split">
+    <div>
+      <div class="eyebrow">How we treat guests</div>
+      <p class="quote">“A guest who complains is giving you a second chance.”</p>
+      <div class="note-src">From the lesson <code>Handling complaints</code></div>
+    </div>
+    <div class="last"><websidian-note src="http://127.0.0.1:8093/academy/" path="Handling complaints" section="Handling complaints" shallow hide-title></websidian-note></div>
+  </div>
+</section>
+
+<footer>Brew &amp; Co. is a demo brand. Facts on this page come from the Barista Academy vault via Websidian.</footer>
+</body>
+</html>

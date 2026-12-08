@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Websidian embed · scenarios</title>
+<link rel="stylesheet" href="http://127.0.0.1:8093/_static/websidian-embed.css?v=15">
+<script src="http://127.0.0.1:8093/_static/websidian-embed.js?v=15" defer></script>
+<script src="switcher.js"></script>
+<style>
+  :root { --ink: #111827; --soft: #6b7280; --line: #e5e7eb; --violet: #7c3aed; --wsd-accent: var(--violet); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #fafafa; }
+  header { background: radial-gradient(700px 300px at 15% 0%, #ede9fe, transparent), radial-gradient(700px 300px at 85% 10%, #fce7f3, transparent); padding: 64px 24px 44px; text-align: center; }
+  header h1 { font-size: clamp(32px, 5vw, 52px); margin: 0 0 10px; letter-spacing: -.03em; }
+  header p { max-width: 720px; margin: 0 auto; color: var(--soft); font-size: 19px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px 60px; }
+  .snippet { background: #0f172a; color: #e2e8f0; border-radius: 16px; padding: 18px 22px; font: 13.5px/1.7 ui-monospace, Consolas, monospace; overflow-x: auto; margin: 26px auto 0; max-width: 860px; text-align: left; }
+  .snippet .c { color: #64748b; } .snippet .t { color: #f472b6; } .snippet .a { color: #93c5fd; } .snippet .s { color: #a7f3d0; }
+  h2 { font-size: 26px; margin: 54px 0 6px; letter-spacing: -.02em; }
+  .sub { color: var(--soft); margin: 0 0 22px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 20px; }
+  .sc { background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; text-decoration: none; color: var(--ink); display: flex; flex-direction: column; transition: transform .15s, box-shadow .15s; }
+  .sc:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(17, 24, 39, .1); }
+  .sc .thumb { height: 150px; padding: 16px; display: grid; gap: 6px; grid-template-columns: 1fr 3fr 1fr; grid-template-rows: 18px 1fr; }
+  .sc .thumb i { border-radius: 6px; background: #ffffff8c; display: block; }
+  .sc .thumb i:first-child { grid-column: 1 / -1; }
+  .sc .body { padding: 16px 20px 20px; }
+  .sc h3 { margin: 0 0 4px; font-size: 18px; }
+  .sc p { margin: 0 0 10px; color: var(--soft); font-size: 15px; }
+  .sc .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sc .tags span { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; color: var(--soft); }
+  .live { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 22px; box-shadow: 0 10px 40px rgba(17, 24, 39, .06); }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; font-size: 14.5px; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #f9fafb; }
+  td code { background: #f3f4f6; padding: 1px 6px; border-radius: 5px; font-size: 13px; }
+  footer { text-align: center; color: var(--soft); padding: 30px; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Your vault, inside any web page</h1>
+  <p>Websidian's embed kit turns an Obsidian vault into the content area of a page you design: your header, your hero, your columns, your footer. Write in Obsidian; every page on every site updates on its own.</p>
+<pre class="snippet"><span class="c">&lt;!-- 1. Load the kit from your Websidian server --&gt;</span>
+<span class="t">&lt;link</span> <span class="a">rel</span>=<span class="s">"stylesheet"</span> <span class="a">href</span>=<span class="s">"https://docs.example.com/_static/websidian-embed.css"</span><span class="t">&gt;</span>
+<span class="t">&lt;script</span> <span class="a">src</span>=<span class="s">"https://docs.example.com/_static/websidian-embed.js"</span> <span class="a">defer</span><span class="t">&gt;&lt;/script&gt;</span>
+
+<span class="c">&lt;!-- 2. Put the content where your layout wants it --&gt;</span>
+<span class="t">&lt;websidian-vault</span> <span class="a">id</span>=<span class="s">"kb"</span> <span class="a">src</span>=<span class="s">"https://docs.example.com/handbook/"</span><span class="t">&gt;&lt;/websidian-vault&gt;</span>
+
+<span class="c">&lt;!-- 3. Optional parts, anywhere on the page --&gt;</span>
+<span class="t">&lt;websidian-nav</span> <span class="a">for</span>=<span class="s">"kb"</span><span class="t">&gt;</span> <span class="t">&lt;websidian-toc</span> <span class="a">for</span>=<span class="s">"kb"</span><span class="t">&gt;</span> <span class="t">&lt;websidian-search</span> <span class="a">for</span>=<span class="s">"kb"</span><span class="t">&gt;</span> …</pre>
+</header>
+
+<div class="wrap">
+  <h2>Eight scenarios, one vault format</h2>
+  <p class="sub">Each page is plain HTML with its own design. Open one and click around — every link, search result and heading comes from Markdown files.</p>
+  <div class="grid">
+    <a class="sc" href="docs.html"><div class="thumb" style="background:linear-gradient(135deg,#ede9fe,#fce7f3)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>1 · Product docs</h3><p>Marketing header with the vault's sections as tabs, a hero that follows the page, three sticky columns, a footer.</p><div class="tags"><span>nav tabs</span><span>hero fields</span><span>toc</span><span>backlinks</span></div></div></a>
+    <a class="sc" href="wiki.html"><div class="thumb" style="background:linear-gradient(135deg,#0b1020,#1d2a55)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>2 · Team wiki</h3><p>An intranet app: app rail, toolbar with breadcrumbs and search, page info, "recently viewed" built from events. Dark and light.</p><div class="tags"><span>dark mode</span><span>events</span><span>Ctrl K</span></div></div></a>
+    <a class="sc" href="academy.html"><div class="thumb" style="background:linear-gradient(135deg,#7a3e1d,#f59e0b)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>3 · Training course</h3><p>Modules from folders, numbered lessons, progress ring, "mark complete &amp; continue", cover images from frontmatter.</p><div class="tags"><span>progress</span><span>cards</span><span>sequence</span><span>quizzes</span></div></div></a>
+    <a class="sc" href="help.html"><div class="thumb" style="background:linear-gradient(135deg,#1e3a8a,#7c3aed)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>4 · Help center</h3><p>Search-first hero, category cards on the home view, article view with "was this helpful?" and related articles.</p><div class="tags"><span>hero search</span><span>cards</span><span>two views</span></div></div></a>
+    <a class="sc" href="landing.html"><div class="thumb" style="background:linear-gradient(135deg,#fbf6ef,#fed7aa)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>5 · Landing page snippets</h3><p>No reader at all: single notes and single sections (a diagram, glossary terms, a recipe table) inside a marketing page.</p><div class="tags"><span>websidian-note</span><span>sections</span></div></div></a>
+    <a class="sc" href="reader.html"><div class="thumb" style="background:linear-gradient(135deg,#f6efe2,#e3d6bf)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>6 · Handbook reader</h3><p>A book: chapter drawer, reading progress, type size, paper / sepia / night. Uses <code>?chapter=</code> URLs instead of <code>#/</code>.</p><div class="tags"><span>query routing</span><span>themes</span></div></div></a>
+    <a class="sc" href="/companies/"><div class="thumb" style="background:linear-gradient(135deg,#dbeafe,#fde68a)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>7 · Company profiles</h3><p>Each company is a folder of notes and media. Private folders follow the site's own sign-in. Every page is ready for search engines.</p><div class="tags"><span>page security</span><span>list</span><span>files</span><span>SEO</span></div></div></a>
+    <a class="sc" href="themes.html"><div class="thumb" style="background:linear-gradient(135deg,#dbeafe,#0f172a 60%,#b03a12)"><i></i><i></i><i></i><i></i></div><div class="body"><h3>8 · Themes</h3><p>The reader follows the site's own theme while it changes, or uses a ready-made one, or your brand. Readers can choose.</p><div class="tags"><span>match site</span><span>theme picker</span><span>dark</span></div></div></a>
+  </div>
+
+  <h2>Zero config: one tag</h2>
+  <p class="sub"><code>&lt;websidian-vault layout="full"&gt;</code> brings its own navigation, search, table of contents and pager. This one shows the small demo vault — try the Arabic note and the drawing. Narrow the window to see it collapse.</p>
+  <div class="live">
+    <websidian-vault id="one" src="http://127.0.0.1:8093/demo/" layout="full" routing="query" param="note"></websidian-vault>
+  </div>
+
+  <h2>The parts</h2>
+  <p class="sub">Every part takes <code>for="id-of-the-vault"</code>, or finds the only vault on the page.</p>
+  <div style="overflow-x:auto;border-radius:14px"><table>
+    <tr><th>Element</th><th>Shows</th><th>Useful attributes</th></tr>
+    <tr><td><code>websidian-vault</code></td><td>The page itself</td><td><code>src</code> <code>routing</code>=hash|query|path|none <code>home</code> <code>layout</code>=full <code>hide-title</code> <code>set-title</code> <code>track-progress</code></td></tr>
+    <tr><td><code>websidian-nav</code></td><td>Note tree, header tabs or a flat list</td><td><code>mode</code>=tree|tabs|list <code>root</code> <code>open-depth</code> <code>counts</code> <code>numbered</code></td></tr>
+    <tr><td><code>websidian-search</code></td><td>Search box with results</td><td><code>placeholder</code> <code>variant</code>=hero <code>no-hotkey</code></td></tr>
+    <tr><td><code>websidian-toc</code></td><td>On this page, with scroll spy</td><td><code>levels</code>="2-3" <code>heading</code></td></tr>
+    <tr><td><code>websidian-breadcrumbs</code>, <code>websidian-pager</code>, <code>websidian-backlinks</code></td><td>Where you are, what is next, what links here</td><td><code>separator</code> · <code>sequence</code>=tree <code>labels</code> · <code>heading</code></td></tr>
+    <tr><td><code>websidian-cards</code></td><td>A folder as a card grid</td><td><code>folder</code> <code>show</code>=folders|notes <code>follow</code> <code>limit</code> <code>sort</code>=updated</td></tr>
+    <tr><td><code>websidian-field</code></td><td>One value: title, description, any frontmatter key, minutes, words…</td><td><code>name</code> <code>as</code>=text|tags|img|background <code>fallback</code> <code>inherit</code></td></tr>
+    <tr><td><code>websidian-progress</code>, <code>websidian-complete</code></td><td>Course progress, kept in the browser</td><td><code>mode</code>=bar|ring <code>folder</code> · <code>advance</code> <code>label</code></td></tr>
+    <tr><td><code>websidian-list</code>, <code>websidian-files</code></td><td>A folder's notes in your own markup; a folder's photos and documents</td><td><code>folder</code>="./Projects/" <code>sort</code>=-year <code>where</code> · <code>show</code>=media|documents <code>captions</code></td></tr>
+    <tr><td><code>websidian-note</code></td><td>One note or one section, no routing</td><td><code>src</code> <code>path</code> <code>section</code> <code>shallow</code> <code>hide-title</code></td></tr>
+  </table></div>
+</div>
+<footer>Websidian embed kit · demo host on a different origin from the Websidian server, as on a real site.</footer>
+</body>
+</html>

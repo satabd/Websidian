@@ -546,7 +546,7 @@ async function runTurn(agents, agent, job, { vault, msg, sel, dirty, protect, lo
   finally { job.child = null; }
   const after = await snapshot(vault.root);
   const changes = changesBetween(before, after);
-  if (changes.length) await vault.scan();
+  if (changes.length) await vault.update(changes.map(c => c.rel));
 
   if (job.cancelled) throw mine('Stopped.', 499);
   const parsed = r.code === 0 || agent.backend === 'claude-cli' || agent.backend === 'codex-cli' ? impl.parse(r, t) : { error: `exit ${r.code}` };
@@ -630,7 +630,7 @@ async function revert(agents, { turn, rel, vault, user, writeFile, trashFile }) 
   else if (c.before && c.before.text != null) await writeFile(c.rel, c.before.text);
   else throw mine('Websidian did not keep the old contents of that file (binary or too large).', 422);
   rec.changes.delete(c.rel);
-  await vault.scan();
+  await vault.update([c.rel]);
   return { ok: true, rel: c.rel, status: c.status === 'created' ? 'trashed' : 'restored' };
 }
 

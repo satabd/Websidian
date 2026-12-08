@@ -154,6 +154,37 @@
     }
   }, 60);
 
+  // ---- the menu of a large vault: a folder's entries are loaded when it is opened ----
+  function loadMenu(path, box) {
+    if (box.getAttribute('data-busy')) return;
+    box.setAttribute('data-busy', '1');
+    var mode = MODE ? '&' + MODE + '=1' + (THEME ? '&theme=' + THEME : '') + (CHROME ? '&chrome=' + CHROME : '') : '';
+    fetch(W.base + '_nav?path=' + encodeURIComponent(path) + mode, { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (html) {
+      var cur = box.querySelector('.is-current'), href = cur && cur.getAttribute('href');
+      var had = box.contains(document.activeElement) && document.activeElement, before = {};
+      box.querySelectorAll('a').forEach(function (a) { before[a.getAttribute('href')] = true; });
+      box.innerHTML = html;
+      // The focus was on "Show more" (or a link that was replaced): go on with the first entry that is new (or that link).
+      if (had) {
+        var links = Array.prototype.slice.call(box.querySelectorAll('a')), at = had.getAttribute('href');
+        var next = links.filter(function (a) { return at ? a.getAttribute('href') === at : !before[a.getAttribute('href')]; })[0] || links[0];
+        if (next) next.focus({ preventScroll: !!at });
+      }
+      if (href) box.querySelectorAll('a').forEach(function (a) { if (a.getAttribute('href') === href) { a.classList.add('is-current'); a.setAttribute('aria-current', 'page'); } });
+      box.removeAttribute('data-busy');
+    }).catch(function () { box.removeAttribute('data-busy'); });   // the link to the folder's page is still there
+  }
+  // "toggle" does not bubble, so it is caught on the way down.
+  document.addEventListener('toggle', function (ev) {
+    var d = ev.target;
+    if (!d.open || !d.matches || !d.matches('details.nav-folder[data-nav]')) return;
+    var box = d.querySelector('.nav-children'); if (!box || !box.querySelector(':scope > .nav-wait')) return;
+    loadMenu(d.getAttribute('data-nav'), box);
+  }, true);
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('button.nav-more'); if (b) loadMenu(b.getAttribute('data-nav'), b.parentElement);
+  });
+
   // ---- mobile sidebar ----
   var sidebar = document.getElementById('sidebar'), menuBtn = document.getElementById('menuBtn');
   if (menuBtn) menuBtn.addEventListener('click', function () { sidebar.classList.toggle('is-open'); });

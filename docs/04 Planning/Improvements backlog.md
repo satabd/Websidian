@@ -2,7 +2,7 @@
 title: Improvements backlog
 tags: [websidian, planning]
 aliases: [Suggestions, Backlog]
-updated: 2026-09-23
+updated: 2026-12-08
 order: 3
 description: Suggestions ranked by value for effort
 ---
@@ -32,6 +32,24 @@ Suggestions ranked by value for effort. **P1** = next, **P2** = soon, **P3** = l
 | 14 | Mobile toolbar (bold, link, list, checkbox, undo) above the keyboard | Editing from a phone |
 | 14d | Stream the writing-help result into the editor instead of applying it at the end | A long rewrite currently looks like a pause ([[Writing help]]) |
 | 14e | Show the writing-help result as a diff with accept/reject, rather than replacing and relying on `Ctrl+Z` | Safer on a long selection |
+| 14f | **Embed kit: progress on the server** — an optional `_embed/progress` endpoint for signed-in readers, so a course follows the learner across devices | Training material is often started on a phone and finished on a desktop ([[Known issues]]) |
+| 14g | **Embed kit: rendering for static hosts** — Websidian serves the host's own page template at the host's URLs (`embed.shell: "guides.html"`), so a site of plain HTML files gets indexable guides behind a reverse proxy, without a Node server of its own | Server-side rendering today needs the host to run the helper ([[Known issues]]) |
+| 14k | **Embed SSR: the navigation tree and tabs on the server** — render `<websidian-nav>` from `site.json` in the helper, and keep the server's article instead of redrawing it | Crawlers get the full menu; no redraw of images and diagrams on load |
+| 14l | **Embed SSR helpers for PHP and Python**, and a Next.js App Router example in `integrations/ssr/` | Most host sites are not Express |
+| 14m | **Page security without Node** — signed, short-lived reader tokens, so PHP, Python or a static front end can say who is reading | Today it needs the Node gateway |
+| 14n | **Drawings through the gateway** — pass on the Excalidraw viewer safely | They don't show on pages that use `connect()` |
+| 14w | **Test the watchdog on real network drives (NFS, SMB) and Docker on macOS** | Local Linux and Windows folders in Docker were tested on 2026-12-01. The rest is recognised, but not tested |
+| 14ab | **Report the Node 25.1.0 stop (0xC0000409) to Node**, and repeat the comparison with the official Node 24 and a newer 25.x. Reporting it publicly needs the owner's approval | It happens without Websidian, but the exact fault isn't known ([[Known issues#Development]]) |
+| 14ac | **More search workers** — several copies of the index, or parts of it, each on its own CPU core | One worker keeps pages fast, but doesn't answer more searches. Each copy of the index needs more memory |
+| 14p | **Company editing** — let a company edit only its own folder, with a review step before publishing. **Needs decisions first:** how companies sign in, who approves changes, and whether a change is visible before that. It adds a new place for outside people to write, so it must stay separate from the team editor | Profiles are copied in by staff today. `npm run check` finds mistakes before they go live |
+| 14r | **The other browser tests in the project** — the 30 checks for starting, stopping and addresses, and the framework pages (`npm run browser` has the large-site and keyboard checks) | They were run from temporary files on 2026-11-29 |
+| 14s | **Real Safari and a real screen reader** for the embed kit. The older style, theme and framework checks have also run only in Chrome | Firefox and Safari's engine (WebKit) passed the 22 large-site checks on 2026-12-01. Automatic checks can't tell how it sounds to a listener |
+| 14t | **Next.js, Vue and WordPress examples**, and TypeScript types for the helper | A real-app pilot needed its own small types file |
+| 14ae | **A host-side folder filter in the helper**: `connect({ allow: folder => … })` for pages, data, files and the sitemap | A real-app pilot needed about 40 lines of its own code for this |
+| 14u | **Theme colours in diagrams** — pass the theme to Mermaid and framed drawings | Diagrams are only light or dark |
+| 14v | **A search index for each group set** on sites with access rules | Search order still depends a little on hidden notes |
+| 14h | **Embed kit: versioned asset URLs** — print the kit's URL with a content hash (or serve `/_static/` without `immutable` for the kit) | Hosts forget `?v=`, and readers keep an old kit for a week |
+| 14i | **Embed kit: more parts** — `<websidian-graph>` (local graph), `<websidian-tags>` (tag cloud → filtered cards), `<websidian-recent>` (latest `updated:` notes as a changelog), and quiz scoring for `[!question]` callouts | Wikis and courses ask for these next |
 | 14c | **Package the Hermes plugin for `hermes plugins install`** — a standalone plugin repository, or a root manifest that points at the nested one | Today the only routes are `deploy/install-local.sh` / `.ps1`, the container script, or copying a subfolder by hand ([[Hermes plugin]]) |
 
 ## P3 — later
@@ -51,6 +69,9 @@ Suggestions ranked by value for effort. **P1** = next, **P2** = soon, **P3** = l
 | 21 | Plugin API (server markdown-it hooks + editor extensions) |
 | 22 | Comments and review annotations for non-editors |
 | 23 | Static export for CDN-only hosting |
+| 24h | Hermes plugin: post one *Saving notes…* message with `ctx.post_message` and edit it as notes land, instead of only the reply footer — gateway only, Hermes after v0.22.2 ([[Hermes plugin]]) |
+| 24i | Hermes plugin: `post_compaction` — re-add the vault list if Hermes is seen forgetting it in long chats |
+| 24j | Hermes plugin: `on_session_delete` (now also on archive) — forget the agent panel's stored Hermes session for that id |
 
 ## For agent memory
 See [[Agent memory and second brain]].

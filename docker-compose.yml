@@ -15,6 +15,7 @@ services:
       - ./deploy/docs-site.config.json:/config/websidian.config.json:ro
       - websidian-docs-cache:/app/.cache
     restart: unless-stopped
+    init: true   # forwards docker stop to Websidian and reaps finished agent processes
 
   # Your own vault. Put websidian.config.json in ./config with "root": "/vaults/notes",
   # and point the mount below at the folder you opened in Obsidian.
@@ -26,6 +27,7 @@ services:
       - ${WEBSIDIAN_VAULT:-./demo/vault}:/vaults/notes:ro   # :rw if the config enables the browser editor ("edit")
       - websidian-cache:/app/.cache
     restart: unless-stopped
+    init: true   # forwards docker stop to Websidian and reaps finished agent processes
 
 volumes:
   websidian-cache:

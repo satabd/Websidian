@@ -121,7 +121,9 @@ def public_prefix(public_base: str) -> str:
 
 
 def dashboard_settings(raw: Any) -> Dict[str, Any]:
-    """Normalized ``dashboard`` setting: ``{configured, port, app_dir, node, public_base}`` (``app_dir`` may be '')."""
+    """Normalized ``dashboard`` setting: ``{configured, port, app_dir, node, public_base, chat_base}``
+    (``app_dir`` and ``chat_base`` may be ''). ``chat_base`` is the dashboard's address as seen from a
+    messaging chat (Telegram, Discord, ...), for when ``public_base`` is a localhost address."""
     d = raw if isinstance(raw, Mapping) else {}
     try:
         port = int(d.get("port") or DEFAULT_PORT)
@@ -130,12 +132,16 @@ def dashboard_settings(raw: Any) -> Dict[str, Any]:
     if not 1 <= port <= 65535:
         port = DEFAULT_PORT
     public_base = str(d.get("public_base") or "").strip().rstrip("/") or DEFAULT_PUBLIC_BASE
+    chat_base = str(d.get("chat_base") or "").strip().rstrip("/")
+    if not re.match(r"https?://[^/\s]+", chat_base, re.I):
+        chat_base = ""
     return {
         "configured": isinstance(raw, Mapping),
         "port": port,
         "app_dir": str(d.get("app_dir") or "").strip(),
         "node": str(d.get("node") or "node").strip() or "node",
         "public_base": public_base,
+        "chat_base": chat_base,
     }
 
 

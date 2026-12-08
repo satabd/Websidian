@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>{{head}}<title>Company · Sample Hub</title></head>
+<body>{{top}}
+<main class="stack">
+  <a href="/companies/">← All companies</a>
+  <!-- The company's folder. It shows nothing itself: the parts below read from it. "./" means "in this folder". -->
+  <websidian-vault id="co" src="/_vault/profiles/" headless home="{{path}}" route-base="/companies/" set-title="{title} · Sample Hub"></websidian-vault>
+
+  <section class="card prof">
+    <websidian-field for="co" name="logo" as="img"></websidian-field>
+    <div>
+      <h1><websidian-field for="co" name="title"></websidian-field></h1>
+      <websidian-field class="ar" for="co" name="name_ar" dir="rtl"></websidian-field>
+      <p><websidian-field for="co" name="description"></websidian-field></p>
+      <span class="chip"><websidian-field for="co" name="sector"></websidian-field></span><!--languages-->
+    </div>
+    <a class="btn" href="#contact">Request a quote</a>
+  </section>
+
+  <div class="two">
+    <div class="stack">
+      <section class="card"><h2>Recent projects</h2>
+        <websidian-list class="fill" for="co" folder="./Projects/" sort="-year"><template>
+          <div class="job"><b>{year}</b><div><h3><a href="{url}">{title}</a></h3><p data-wsd-if="client">For {client}</p><p>{description}</p></div></div>
+        </template></websidian-list>
+      </section>
+      <section class="card"><h2>About the company</h2><websidian-note class="fill" for="co" path="./" hide-title></websidian-note></section>
+      <section class="card"><h2>Services</h2><websidian-note class="fill" for="co" path="./Services" hide-title optional></websidian-note></section>
+      <section class="card fleet"><h2>Fleet</h2>
+        <websidian-list class="fill" for="co" folder="./Fleet/"><template>
+          <div class="unit"><strong>{title}</strong><span>{capacity}, built {year}</span><span class="ok" data-wsd-if="valid">Certificate valid to {valid}</span></div>
+        </template></websidian-list>
+      </section>
+      <section class="card"><h2>Photos</h2><websidian-files class="fill" for="co" folder="./Photos/" show="media" captions></websidian-files></section>
+    </div>
+
+    <aside class="stack">
+      <section class="card" id="contact"><h2>Contact</h2><dl>
+        <div><dt>Phone</dt><dd><websidian-field for="co" name="phone" as="link"></websidian-field></dd></div>
+        <div><dt>Email</dt><dd><websidian-field for="co" name="email" as="link"></websidian-field></dd></div>
+        <div><dt>Website</dt><dd><websidian-field for="co" name="website" as="link"></websidian-field></dd></div>
+        <div><dt>Address</dt><dd><websidian-field for="co" name="address"></websidian-field></dd></div>
+        <div><dt>Founded</dt><dd><websidian-field for="co" name="founded"></websidian-field></dd></div>
+      </dl></section>
+      <section class="card"><h2>Certifications</h2><websidian-field for="co" name="certifications" as="tags"></websidian-field><p class="small">As stated by the company.</p></section>
+      <section class="card"><h2>For members <span class="lock">Signed in</span></h2>
+        <websidian-list class="fill" for="co" folder="./Members/"><template><p><a href="{url}">{title}</a></p></template></websidian-list>
+      </section>
+      <section class="card"><h2>Documents <span class="lock">Company and staff</span></h2>
+        <websidian-files class="fill" for="co" folder="./Private/" show="documents"></websidian-files>
+      </section>
+    </aside>
+  </div>
+</main>
+</body></html>

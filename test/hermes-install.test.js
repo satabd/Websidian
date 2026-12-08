@@ -15,7 +15,7 @@ const DEPLOY = path.join(REPO, 'integrations', 'hermes', 'websidian', 'deploy');
 // What an installed app_dir holds. Keep in step with both installer scripts (asserted below).
 const RUNTIME = ['src', 'public', 'package.json', 'package-lock.json'];
 
-const PORT = 18500 + Math.floor(Math.random() * 400);
+const PORT = 36500 + Math.floor(Math.random() * 400);
 const get = (p, headers = {}) => fetch(`http://127.0.0.1:${PORT}${p}`, { headers, redirect: 'manual' });
 
 let tmp, appDir, proc;

@@ -2,13 +2,222 @@
 title: Work log
 tags: [websidian, log]
 aliases: [Changelog]
-updated: 2026-09-24
+updated: 2026-12-08
 order: 5
 description: What changed each session, newest first
 ---
 # Work log
 
 Newest first. One entry per working session: what changed, what was learned, what is next.
+
+## 2026-12-08 — no details of other projects before the repo goes public
+The repo is public, so the PR was checked before merging.
+
+- **Secrets:** no passwords, keys or tokens. The only values are test values and a demo secret labelled "not for real use".
+- **Other projects:** the PR named a private app, its branch, file paths and test counts, and recorded what its live site showed when signed in as its owner. These are removed. The pilot is now "a private React and Express app", and its lessons stay.
+- **The mockup is now an invented site:** the mockup page is `demo/embed/fieldhub.html` ("FieldHub", teal instead of amber), and its vault is `demo/fieldguides`. Its field note is the invented "North Ridge field". Five screenshots were taken again.
+- **Learned:** the earlier commits of the branch were already pushed to the public repo. Removing text in a new commit doesn't remove it from those commits.
+
+## 2026-12-08 — a clean stop, and private server counters
+The two gaps from the health check below are fixed.
+
+- **Clean stop.** On `SIGTERM` (`docker stop`, systemd, Kubernetes) or `SIGINT` (Ctrl+C), Websidian takes no new connections. It lets requests in progress finish for up to 8 s (`WEBSIDIAN_STOP_WAIT_MS`), and closes idle keep-alive connections at once. It also stops watchers and agent processes, saves the index and stops the search worker, then exits 0. A second signal stops it at once (exit 1). While stopping, `/_health` answers 503. `docker-compose.yml` now has `init: true`.
+  - Measured in a container run like the Dockerfile (`node` as the first process, no `--init`): `docker stop` went from 10 s with exit code 137 to 1.4 s with exit 0. The server itself stopped in 29 ms.
+- **Server counters are private.** `/_stats` and the full `/_health` (site names, note counts, version) answer only a request with `adminToken` or a site's `edit.token` (`Authorization: Bearer`), or a direct request on the same computer. Everyone else gets `{"ok":true}` from `/_health` and 404 from `/_stats`. A request with `X-Forwarded-For`, `Forwarded` or `X-Real-IP` doesn't count as local. So Docker's health check, the Hermes and OpenClaw supervisors and API clients that send a site's token keep working.
+- **Tests:** a new `test/shutdown.test.js` (3 tests) and a new test in `server-ops.test.js`. On Windows, 469 passed, 0 failed and 4 skipped, because Windows can't send a signal to another process. On Linux with Node 22.23.4 in Docker, all 473 passed. With both fixes removed on purpose, all 4 new tests failed.
+- **Learned:** a reverse proxy on the same computer that doesn't add `X-Forwarded-For` would let visitors read the counters. Caddy and Traefik add it by default. nginx needs `proxy_set_header X-Forwarded-For`.
+
+## 2026-12-08 — a health check: is it ready for production, and is it fast?
+No code changed. Checked on the code of commit `793fb78`.
+
+- **Load test** (`npm run load -- --companies 1000`, Node 24.22.1, same laptop, one run): no server crash.
+  - Start: 2.6 s, or 2.0 s with a saved index. The first start after a reboot took 7.7 s, because the disk cache was empty.
+  - Profiles as data: 3,319/s. Photos: 3,696/s. Signed-in companies: 2,099/s. Edits: 4 files checked, no full comparison.
+  - Pages while 10 people search: 278/s with search on the main thread, 3,251/s with the worker.
+  - These are lower than the run of 2026-12-01 (Node 25.1.0). Single runs on a laptop vary, so this is not proof of a slowdown. Run both versions on one Node to compare.
+- **Pilot pages in a private app** (development mode, 10 at once): note page 885/s, sitemap 553/s, files API 337/s, profile 116/s. A missing profile is just as slow (126/s), so the profile's time is the app's own page, not Websidian. Websidian adds about 3 ms to a profile.
+- **Found:**
+  - The Dockerfile runs `node` as the container's first process without a handler for `SIGTERM`. `docker stop` waits 10 s and then kills it (exit code 137). Requests in progress are cut.
+  - `/_stats` and `/_health` are open to anyone who can reach Websidian. They show site names, note counts and cache counters, not note text.
+- **Not checked:** `npm audit` (it needs the registry), Linux speed, a real server, memory over days.
+
+## 2026-12-07 — a pilot in a real app
+The ask: is Websidian ready for search engines, does it fit into real sites easily, and how would a real app's public pages use it?
+
+- **The pilot** is in a private React and Express app, and isn't public. It is off unless a setting names the Websidian server. A listed company can have a folder in a Websidian site, named by its slug:
+  - The profile page's first HTML carries the folder's main note, projects and photos. The app keeps its own title, canonical link and JSON-LD.
+  - The React profile shows the same HTML in a "From the company's files" section.
+  - Each note has its own server-rendered page. A sitemap lists these pages, and `robots.txt` names it.
+  - Images and files go through the app's `/_vault/` gateway, so Websidian stays on the internal network.
+- **Found in the pilot:** Websidian serves every folder in the site, but the app must decide which companies are public. The pilot lets through only folders of listed companies. Pending, rejected and hidden companies, the list of all folders, and search across folders return 404.
+- **Fixed in Websidian:** the helper crashed in a server bundled as ES modules (esbuild, as the app's build does): `Dynamic require of "fs" is not supported`. It now loads Node's own modules with `process.getBuiltinModule` when that exists. There's a new test in `test/embed-host.test.js`. It failed with the old code.
+- **Tested:**
+  - 23 checks of what a crawler sees on a throwaway database with one invented company. When the company was unlisted, 4 more checks passed. Removing the folder guard made 3 checks fail.
+  - The production build serves the same pages.
+  - The app's own type check and tests passed.
+  - The profile was checked in a browser, with photos loading and no console errors.
+  - Websidian's full suite had 468 passes, 1 skip and 0 failures, on Windows with Node 25.1.0.
+- **Not tested:** a signed-in member, the Arabic page, a real company, the real server, or the look against the app's design. Note pages served by the helper alone show Mermaid diagrams as code.
+
+## 2026-12-01 — everything left open after the watchdog
+
+- **Asked for:** "fix all": the open problems, missing tests and listed improvements. Nothing was downloaded, pushed or put on a live site. Everything used Node versions, Docker images and browsers that were already on the computer.
+- **Bugs found and fixed:**
+  - **Linux missed edits.** After a program replaced a file (as many editors, sync tools and git do), Node's recursive watcher never reported later edits to it. It could take 5 minutes to notice them. Now each folder has its own watch (`src/folderwatch.js`). The Docker image runs on Linux, so it had this bug too.
+  - **Windows folders mounted in Docker report nothing.** All four test changes went unheard. Websidian now recognises 9p, network and other shared file systems, and checks every minute. It does the same while a watcher that has heard nothing misses changes, or when Linux refuses some watches.
+  - **The host helper could stop the host's website.** In Node 24.22.1, `fetch` can stop the whole process when a connection closes during a slow download. The earlier helper crashed in 2 of 3 test runs. It now uses `node:http`/`https`.
+  - **Start-up sorted same-name notes again for each note.** With 5,000 `Services.md` files, building the index took 3.8 s and the public view 3.6 s. They now take 0.8 s and 0.6 s.
+  - **The keyboard lost its place** when the kit drew a menu or button again, and after "Show more" on Websidian's own site. Kit 1.2.1.
+  - **New folders were read several times:** 30 files in nested folders meant 120 checks. Now it's 30.
+  - **`npm test` didn't run on Node 20,** which is supported. `test/run.js` now lists the files.
+- **Added:**
+  - **Search in a worker thread** from 1,000 notes (`searchWorker`). Access is decided on the main thread and checked again just before the answer.
+  - **A saved index** for quicker starts (`saveIndex`, `src/indexstore.js`). It's off on sites with `access` unless the owner turns it on. Pages that such a site saved earlier are now removed at start.
+  - **`npm run check`** finds missing properties, broken links, private or wrong link targets, and dates that have run out. It only reads.
+  - **`npm run load` and `npm run browser`** keep the load test and the large-site browser check in the project.
+- **The test-process stop:** the same exit code (`0xC0000409`) happens **without any Websidian code**. A small `node:http` script stopped silently 46 times in 13,176 runs on Node 25.1.0, and 0 times in 13,083 on Node 24.22.1 (both native Windows ARM64). In the six runs whose output was kept, it stopped after the server began listening and before all answers were finished. So a running server can be affected. **Use Node 24 or another tested LTS version, not 25.1.0** ([[Known issues#Development]]).
+- **Result, 5,000 companies:** pages while 10 people search went from 95 to 5,054 a second. A start with the saved index takes 6.9 s instead of 15.3 s. The number of searches a second didn't improve (142 → 118).
+- **Checked:**
+  - Full suite on the final code, one run each: Windows with Node 25.1.0 and 24.22.1 (467 pass, 1 skipped), and Linux with Node 22 and 20 (467 pass, without the Open WebUI test). None failed, and no test process stopped.
+  - Before that, the committed code ran 34 times on Node 24.22.1 with no such stop. Each run had one failure: the `fetch` problem above, in a test. The test no longer uses `fetch`.
+  - Browsers: 22 checks each in Chrome 158, Firefox 146 and WebKit 26 (Safari's engine), with no page errors. They include keyboard use, names, landmarks and ids.
+  - Deliberate breaks: 35 in search, the saved index, sorting and the watchdog, plus the retry, the old `fetch` helper and the old Linux watcher. All are caught (the old helper in 2 of 3 runs). Two breaks in the saved index weren't caught at first: one had no effect and was replaced, and both cases got a test.
+  - The demo: company profile and guides, with no console errors.
+- **Learned:**
+  - Testing on the system people really use matters: the first Linux run found things that Windows could not show.
+  - An exit code of 0 can come from the last command, not the test. One "finished" run had never started.
+  - Three guesses about one failing test were wrong. A trace of each connection found the mistake, which was in the test.
+- **Not done:** editing by companies (14p) needs the owner's decisions first. Not tested: real Safari, a real screen reader, NFS/SMB drives, Docker on macOS, real Next.js, Vue or WordPress sites, real visitors, and a live site. The Node 24 used here is OpenAI's signed copy, not the one from nodejs.org.
+- **Next:** 14p, 14s, 14t and 14w — [[Improvements backlog]].
+
+## 2026-11-29 (watchdog) — only changed files are processed
+
+- **Asked for:** "it is not logical to process whole site every time. We need dog watch on the vault and only updated files processed." This is now in [[Decisions]].
+- **Before:** there was already a watcher, but any change compared all files. Then the sign-in views were rebuilt, search rebuilt its whole index, and browsers downloaded the content list again. Adding a file made every saved page out of date. Ordinary pages also sorted all notes to find previous/next, and every page on Websidian's own site contained the whole menu.
+- **Changed:**
+  - **Index and watchdog** (`src/vaultindex.js`, `src/vault.js`): only the reported files are checked, and only the affected parts of the index change. A safety check finds missed changes, and `rescanSeconds` is now documented.
+  - **Sign-in views** (`src/access.js`): a shared public view, plus only the extra files each reader can see.
+  - **Saved pages** (`src/render.js`): each page records what it asked the vault, and is rendered again only if an answer changes.
+  - **Search** (`src/search.js`): only changed notes are read again. Searches share one update, and access is checked for every result.
+  - **Large sites:** above 500 notes, the kit (1.2.0) and Websidian's own menu load folders when they're opened. Lists are compressed. New: `_embed/folder`, `site.json?tree=auto`, `_nav`, `websidian:tree`.
+  - **The editor, agents and host helper** use the new updates. The design is in [[Architecture#Only what changed]].
+- **Result:** one added file now means 1 file checked, 0 full scans and 0 pages rendered again (with 1,000 or 1,500 pages already in memory). With 1,000 companies, 300 signed-in companies went from 11 to 5,354 pages a second. The first search went from 19 s to 1.5 s, and memory from 1,351 to 292 MB. Full table and limits: [[Known issues#Performance on large sites]].
+- **Bugs found while testing, all fixed:**
+  - **Upper and lower case on Windows:** changes reported with different capital letters were missed. Random changes compared with a calculation from scratch found this.
+  - **MiniSearch's automatic cleanup** crashed when notes were added during it. It's off now, and old words are removed at once.
+  - **`agents.test.js`** sometimes failed because it reused an old temporary file.
+- **Checked:**
+  - **Full test suite:** 13 complete runs on the final code (6 with `npm test`, 7 with the TAP report). **11 passed**: 440 pass, 0 fail, 1 skipped. In the other 2, one test file's process stopped before its tests ran, and every other test passed. The cause is unknown ([[Known issues#Development]]).
+  - 25 random sequences: 4,500 batches of changes, all correct. 16 protections were removed one at a time, and all 16 removals are now caught (two weren't at first).
+  - Chrome: 15 new checks on a 1,400-note site, plus the existing checks for starting, stopping and addresses (30), page styles, themes, demos and strict CSP. There were no page errors where they were recorded. Bootstrap's 12 px sideways overflow on the test page was already in the previous run.
+  - The host helper on all 7 server setups: 15 checks each.
+- **Learned:** after one file was added with 5,000 companies, 1,208 pages were rendered, and it looked like a bug. Running the same visits with no change showed it wasn't: memory keeps 2,000 pages, and the test visited 5,000. Photos at 658/s didn't repeat (6,100–6,600/s in later runs). Fast search numbers often came from reused answers, so new searches were measured separately.
+- **Not done:** Linux, Docker mounts and network drives; search in a worker thread; saving the index between starts. The cause of the test-process stops (exit code 0xC0000409) is still unknown ([[Known issues#Development]]). Nothing is on a live site.
+- **Next:** 14ab, 14z, 14o, 14w and 14y — [[Improvements backlog]]. Before going live, test the watchdog on the real server.
+
+## 2026-11-29 (load test) — do Markdown files slow a busy site down?
+
+- **Asked for:** whether Markdown files become slow or use too many resources on a busy site with many companies and topics, such as a company directory.
+- **Measured** 100, 1,000 and 5,000 companies from temporary files. No code was changed. These were the "before" numbers; the main 1,000 and 5,000 results are in [[Known issues#Performance on large sites]].
+- **Learned:**
+  - **Corrected later that day:** the load test opened only company main pages. Ordinary notes are much slower because of the previous/next links and, on Websidian's own site, the full menu ([[Known issues#Performance on large sites]]). Building the word index is only about 0.4 s of the first search; much of the rest is the disk copies. Lesson: test every kind of page, and time each step before naming a cause.
+  - Reading the files isn't the main bottleneck: rendered pages are reused. With 1,000 companies, the helper served about 2,400 full pages a second for 100 popular profiles.
+  - The slow parts work on the **whole site at once**: the kit's `site.json`, search, and a separate view for each signed-in company. ETags that change on every scan make it worse.
+- **Not measured:** CPU use, a database for comparison, Linux, network drives, or real traffic. At 5,000 companies, the test may not have picked up the edits before its search, so the time to rebuild search after an edit isn't reliable and isn't listed.
+- **Next:** fix ordinary pages, then the content list, search and sign-in views. All four were fixed later that day (entry above).
+
+## 2026-11-29 (later) — double review, themes, and fitting into any site
+
+- **Asked for:** a double review, smooth integration with any site, and (while working) optional themes that can be changed and can follow the main site.
+- **How:** two independent reviewers, for security and integration, read the code without seeing our conclusions. At the same time, the helper and kit were connected to real frameworks. The security review said **not ready to ship**. No visitor had been given another reader's page, but the problems below were real.
+- **Security fixes:**
+  - **Crashes:** one odd request or note could stop the whole server, partly in older code. Now `src/asyncsafe.js`, plain query values and checks on note values prevent this. A scan during requests could also crash it.
+  - **Scripts:** with raw HTML, a note could run code on the host page through a drawing's address or a custom element. A list template could also turn a value into code.
+  - **Rules:** `{constructor}` protected nothing, a captured folder called "Public" counted as the built-in group, and some broken `access:` lines made a note public.
+  - **Freezes:** several text patterns, the HTML cleaner and nested embeds could take seconds or minutes.
+  - **Leaks:** hidden names or hints came through links, headings, tables, `?raw`, search and page counts. Search could also show newly hidden text before the next scan.
+- **Kit:**
+  - Vaults and parts now start, stop and restart cleanly, and follow changed attributes.
+  - Opening a page doesn't change its address, and an outage doesn't remove server-built content.
+  - `Websidian.reset()` is for sign-in and sign-out.
+  - The kit's styles survive CSS resets. It reads `oklch()` colours, and has no inline styles in its HTML.
+- **Helper:** now `websidian-ssr.cjs`, for both `require` and `import`. It reads host HTML with a small parser instead of patterns. It fills each part from its own vault, passes forms to the host, reports mistakes, and handles outages and non-English addresses. `middleware()` now requires `base`.
+- **Themes:** `data-wsd-theme`, `<websidian-theme>` and `Websidian.setTheme()` ([[Fitting into any site#Themes]]). Demo: `themes.html`.
+- **Checked:**
+  - Full `npm test`: see the last line of this entry.
+  - 7 server setups with 15 checks each; 14 CSS combinations; React 18 StrictMode; strict CSP; 30 browser checks.
+  - Every demo again, the five-user table, and phone width.
+  - Seven new protections removed one at a time. Two weren't tested at first; now they are.
+- **Learned:**
+  - The earlier "17 of 17 pass" didn't mean it was safe: the tests only covered what we had thought of.
+  - Clearing a vault's parts also cleared separate notes. The React check caught it; our own browser checks hadn't.
+  - Chrome may hold back requests from pages that a test tool supplies to local servers. Serve test pages from a real server.
+- **Not done:** Firefox, Safari, screen readers, live sites, and real Next.js, Vue or WordPress apps. Nothing is committed.
+- **Next:** 14r–14v in the [[Improvements backlog]].
+- **Final test run:** the full suite passed three times in a row, each with 424 pass, 0 fail, 1 skipped. The first full run hit a port clash (14j), so each test file now has its own port range.
+
+## 2026-11-29 — page parts and page security: company profiles from folders
+
+- **Asked for:** vaults that can fill pages and parts of pages, with SEO, following the page's own security, with a company directory as the example.
+- **Page security** (`src/access.js`): `access` rules per folder, a reader identity the host proves with a secret, and a filtered view of the vault for each group set. Identity gives reading rights only, never the editor. Bad rules stop the server. `access:` in frontmatter can only narrow.
+- **Host side:** `connect()` in `integrations/ssr/websidian-ssr.cjs` adds `gateway`, `pages` and `enrich`. Cached answers are kept per group set, a refused answer isn't reused, and "not found" is never kept.
+- **Page parts:** `websidian-list`, `websidian-files`, `headless`, `./` paths, `optional`, `as="link"`. All are filled on the server too. `schema: Organization` and similar add structured data.
+- **Demo:** `demo/companies` (three invented companies) and `demo/embed/hub/` (directory, profiles, tender, workspace, five users).
+- **Fixed along the way:**
+  - Server-rendered pages skipped the kit's HTML cleaning, so a script in a trusted vault's raw HTML would have run on the host page (in the uncommitted 2026-11-18 work). Now `src/htmlsafe.js`.
+  - The kit's cleaner missed `srcdoc` and `java<tab>script:` links. This was in the committed kit.
+  - In `_embed`, a path such as `Company B/Services` could show another folder's `Services` note.
+  - A folder holding only its folder note was missing from every menu tree. This affected ordinary sites too.
+  - `$&` in a title or description changed the server-rendered page.
+- **Checked:**
+  - Full `npm test`: 395 pass, 0 fail, 1 skipped. `test/access.test.js` is new.
+  - Five protections removed one at a time: each makes a test fail ([[Testing#Page security]]).
+  - Playwright: the five users; sign-out with the page open (list empty, PDF 404); Arabic page right-to-left; phone width with no sideways scroll; JavaScript off; the older demos with no errors.
+  - Copied in a company while it ran: profile, directory card and sitemap entry appeared, and its lowercase `private` folder was closed.
+- **Learned:**
+  - The raw HTML showed all the company cards, but the browser showed only one. Check both.
+  - The first tests passed with the graph reset removed. Break a protection to see whether it is tested.
+- **Not done:** nothing is installed on a live site. The speed and memory with many companies haven't been measured.
+- **Next:** decide how a real site's sign-in reaches the gateway, then try one real company with its permission. Also 14m–14q in the [[Improvements backlog]].
+
+## 2026-11-18 (evening) — search engines can read embedded vaults
+
+- **Why:** the kit draws guides in the browser, so the host page's first HTML had an empty box. `src/seo.js` already did sitemap, canonical and Open Graph, but only for Websidian's own pages, and its canonical sent search engines to Websidian instead of the host.
+- **`embed.publicBase`** (per site): the host URL the vault lives under. The sitemap and the canonical link on Websidian's own page now name host URLs; `noindex` notes leave the sitemap.
+- **`_embed/prerender?path=…`**: the page as the host shows it, with article links rewritten to host URLs (attachments stay on Websidian), `<head>` tags (canonical, description, Open Graph, `hreflang`, JSON-LD `Article` + `BreadcrumbList`, `noindex`), the page JSON for the kit, and the crumbs, cards, headings, backlinks and prev/next.
+- **`integrations/ssr/websidian-ssr.cjs`**: an Express/node:http middleware for the host. It fills the host's own template: article, head, `<title>` from `set-title`, `<html lang dir>`, breadcrumbs, TOC, backlinks, pager, `follow` cards and text fields. It also proxies `sitemap.xml`, returns a 404 with `noindex`, caches each answer for 15 s with ETag revalidation, and keeps serving the last good answer if Websidian goes down.
+- **Kit:** `<websidian-vault>` adopts a server-rendered `<article data-wsd-ssr>` and its JSON, so the first page needs no request of its own.
+- **Demo:** `http://127.0.0.1:8094/guides/…` is the FieldHub mockup rendered on the server, with path routing.
+- **Checked:**
+  - Playwright with JavaScript off: full guide, TOC, related guides, cards, Arabic page in RTL, 404.
+  - With JavaScript on: only `site.json` is fetched on load; breadcrumbs, Back and EN ⇄ ع work.
+  - `test/embed-ssr.test.js` passes (7 tests); full `npm test` 376 pass, 0 fail.
+- **Learned:**
+  - Hash routing (`#/…`) can never be indexed, so SEO needs `routing="path"`.
+  - Before the script runs, kit text inside links takes the host's link colour.
+- **Next:** rendering for static hosts (14g), the navigation tree on the server (14k), PHP, Python and Next.js helpers (14l) — [[Improvements backlog]].
+
+## 2026-11-18 (later) — the embed kit on an existing site: FieldHub mockup
+
+- Built a bilingual oil-and-gas community site as a single-page app with Guides, Glossary, HSE learning and Training (now `demo/embed/fieldhub.html`, an invented site), with a sample vault (now `demo/fieldguides`: four categories, an English/Arabic guide pair) — [[Embedding in your website#Worked example an existing site (FieldHub)]].
+- **Kit fixes found on a real design:** a host's global `a { color }` turned card and tree text into link colour, so the script now records the host's text colour as `--wsd-ink` and the kit colours text inside its links itself; theme switches on `<html>`/`<body>` attributes or the system setting refresh the kit on their own (diagrams only redraw when light/dark actually flips); `<websidian-cards follow>` on a folder note now lists that folder; a card grid never exceeds its container (`min(card-min, 100%)`).
+- Checked in a browser: categories, a guide with *Last checked* from `embed.fields`, EN ⇄ ع to the translated guide with the page right-to-left, wiki theme switch without `refresh()`, all eight demo pages at 390 px. `test/embed.test.js` and the docs link check pass.
+- Not verified: a live site. The snippet for a React app is a proposal.
+
+## 2026-11-18 — the embed kit: a vault as the content of any web page
+
+- **New: headless embedding.** `src/embed.js` adds `/<site>/_embed/site.json` (tree, home, brand, whitelisted frontmatter) and `/<site>/_embed/page?path=…` (rendered page, headings, breadcrumbs, prev/next, backlinks, translations, section list; `&format=html` for a server-side include), with CORS per site (`embed.origins`; off for `untrusted` unless set). `public/websidian-embed.js` + `.css` (no dependencies) define `<websidian-vault>` and twelve parts a host places in its own hero, toolbar, columns and footer — [[Embedding in your website#The embed kit (inline)]].
+- **Six scenarios** in `demo/embed/` (`npm run demo:embed`): product docs, team wiki, training course, help centre, landing-page snippets, handbook reader, plus a one-tag gallery. New rich sample vault `demo/academy` (Barista Academy: 3 modules, 9 lessons with quizzes, math, Mermaid flow and sequence diagrams, a Base, cover images).
+- **Learned in the browser:** cross-origin fonts need CORS, so `/_static/` and `/_vendor/` now answer `Access-Control-Allow-Origin: *` (KaTeX's fonts were blocked); an anchor scroll has to wait for Mermaid and images above it (a `ResizeObserver` keeps the heading in place for 2.5 s); `/_static/` is immutable for 7 days, so host pages need `?v=`; a single-column `1fr` grid lets a wide table push the page sideways (`minmax(0, 1fr)`); the Excalidraw viewer is too heavy for a host page and is framed instead.
+- **Tests:** `test/embed.test.js` (8). Full `npm test` 369 pass / 0 fail on the second run; the first runs hit start-up timeouts and port collisions between test files under load, not new code — each failing file passed alone — [[Known issues#Development]].
+- **Next:** server-side progress, an SSR adopt mode, hashed asset URLs, more parts (graph, tags, recent) — [[Improvements backlog]].
+
+## 2026-10-18 — chat-aware links from the Hermes plugin
+
+- Read Hermes's `main` of the last day for what helps Websidian. Used now: plugin slash commands receive the calling session (`platform`, `session_id`, `source`, `session_key`) through one dispatcher, `hermes_cli/plugin_command_dispatch.py` (commit `0975937`, after v0.22.2). Noted for later: `ctx.post_message` (post and edit one status message), `post_compaction`, `on_session_delete` now firing on archive — [[Improvements backlog]].
+- **`/brain` and the *Notes updated* footer give links that open where you are**: in a messaging chat, a `localhost` dashboard link moves onto the new `dashboard.chat_base`, or, without it, the note is named with a one-line fix instead of a link that fails on a phone. CLI, TUI, Desktop and older Hermes are unchanged. The footer hook already received `platform`; `/brain` now declares it — [[Hermes plugin#What it does]].
+- Tested: 9 new plugin tests (117 pass), and the handler run through Hermes's real dispatcher fetched from GitHub (Telegram gets the `chat_base` link, the CLI the localhost one). Not yet seen in a real Telegram chat.
+- Also from that day's Hermes: the gateway no longer blocks on a shell-hook consent prompt when started in the background (`ec2fe8c`) — a likely cause of the gateway that stopped on the Mac Studio, worth a Hermes update there.
 
 ## 2026-09-23 — `hermes01` redeployed; the agents signed in
 

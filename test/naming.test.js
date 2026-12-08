@@ -9,7 +9,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { makeVault, FIXTURE } = require('./helpers');
 
-const PORT = 18700 + Math.floor(Math.random() * 300);
+const PORT = 37000 + Math.floor(Math.random() * 400);
 let tmp, proc;
 const get = (p, headers = {}) => fetch(`http://127.0.0.1:${PORT}${p}`, { headers, redirect: 'manual' });
 

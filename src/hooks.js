@@ -33,8 +33,8 @@ function install(router, { config, vaults, bySlug, cache, searchIndex, log }) {
     const site = req.query.site ? String(req.query.site) : null;
     if (site && !bySlug.has(site)) return res.status(404).json({ error: 'unknown site' });
     await cache.clear(site);
-    if (searchIndex) for (const k of [...searchIndex.byVault.keys()]) if (!site || k === site) searchIndex.byVault.delete(k);
-    for (const v of vaults) if (!site || v.slug === site) { v.metaCache.clear(); await v.scan(); }
+    if (searchIndex) searchIndex.clear(site);
+    for (const v of vaults) if (!site || v.slug === site) await v.scan({ force: true });
     log('purge', { site: site || 'all' });
     res.json({ ok: true, site: site || 'all' });
   });

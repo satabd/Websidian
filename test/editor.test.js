@@ -11,7 +11,7 @@ const { safeNoteRel, ipAllowed, resolveConfig, makeSession, readSession, anchors
 const { extractTags } = require('../src/vault');
 const { buildPackages, entryOf, nodeModulesDirs, packageDir } = require('../src/esm');
 
-const PORT = 21080 + Math.floor(Math.random() * 1000);
+const PORT = 35500 + Math.floor(Math.random() * 400);
 let tmp, proc, logLines = '', cookie = '';
 const url = p => `http://127.0.0.1:${PORT}${p}`;
 const get = (p, headers = {}) => fetch(url(p), { headers, redirect: 'manual' });

@@ -23,7 +23,8 @@ class RateLimiter {
   }
   middleware() {
     return (req, res, next) => {
-      const r = this.hit(req.ip || req.socket.remoteAddress || '?');
+      // Behind a host's gateway every reader has the host's address: use the one the host vouches for (access.js).
+      const r = this.hit((req.viewer && req.viewer.ip) || req.ip || req.socket.remoteAddress || '?');
       res.set('X-RateLimit-Remaining', String(r.remaining));
       if (r.ok) return next();
       res.set('Retry-After', String(r.retryAfterSec));
