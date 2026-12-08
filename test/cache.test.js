@@ -9,7 +9,7 @@ const { RenderCache } = require('../src/cache');
 test('memory cache: hit on same stamp, miss on changed stamp or dep', async () => {
   const c = new RenderCache({ enabled: false });
   await c.set('s', 'a.md', { stamp: '1', html: 'x', deps: [{ rel: 'b.md', stamp: '9' }] });
-  const ok = async deps => deps.every(d => d.stamp === '9');
+  const ok = async entry => entry.deps.every(d => d.stamp === '9');
   const bad = async () => false;
   assert.equal((await c.get('s', 'a.md', '1', ok)).html, 'x');
   assert.equal(await c.get('s', 'a.md', '2', ok), null);

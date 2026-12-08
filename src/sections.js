@@ -28,6 +28,7 @@ function noteMeta(vault, rel) {
 }
 
 function countNotes(node) {
+  if (typeof node.count === 'number') return node.count;
   return node.notes.length + node.folders.reduce((sum, f) => sum + countNotes(f) + (f.rel ? 1 : 0), 0);
 }
 

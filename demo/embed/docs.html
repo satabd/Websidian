@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs · Websidian</title>
+<!-- 1. The embed kit, served by your Websidian server -->
+<link rel="stylesheet" href="http://127.0.0.1:8093/_static/websidian-embed.css?v=15">
+<script src="http://127.0.0.1:8093/_static/websidian-embed.js?v=15" defer></script>
+<script src="switcher.js"></script>
+<style>
+  /* Everything below is the host site's own design. Websidian only fills in the content. */
+  :root { --brand: #7c3aed; --ink: #0f172a; --soft: #64748b; --line: #e2e8f0; --header-h: 64px;
+          --wsd-accent: var(--brand); --wsd-sticky-top: calc(var(--header-h) + 20px); --wsd-scroll-offset: calc(var(--header-h) + 24px); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #fff; }
+  a { color: var(--brand); }
+  .site-header { position: sticky; top: 0; z-index: 30; height: var(--header-h); display: flex; align-items: center; gap: 24px; padding: 0 28px; background: rgba(255,255,255,.86); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: var(--ink); text-decoration: none; letter-spacing: -.02em; }
+  .logo i { width: 30px; height: 30px; border-radius: 9px; background: conic-gradient(from 200deg, #7c3aed, #db2777, #f59e0b, #7c3aed); display: inline-block; }
+  .logo small { font-weight: 500; color: var(--soft); font-size: 13px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; }
+  .site-header websidian-nav { flex: 1; min-width: 0; }
+  .site-header websidian-search { width: 280px; }
+  .cta { background: var(--ink); color: #fff; text-decoration: none; padding: 8px 16px; border-radius: 999px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+
+  .hero { background: radial-gradient(1200px 300px at 20% -40%, #ede9fe, transparent), radial-gradient(900px 260px at 90% -30%, #fce7f3, transparent); border-bottom: 1px solid var(--line); }
+  .hero-inner { max-width: 1320px; margin: 0 auto; padding: 36px 28px 30px; }
+  .hero websidian-breadcrumbs { margin-bottom: 14px; }
+  .hero h1 { margin: 0; font-size: clamp(30px, 4vw, 46px); line-height: 1.1; letter-spacing: -.03em; }
+  .hero p.lede { margin: 12px 0 0; max-width: 760px; font-size: 18px; color: var(--soft); }
+  .hero .facts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 16px; font-size: 13px; color: var(--soft); }
+  .hero .facts span::before { content: "• "; color: var(--brand); }
+
+  .page { max-width: 1320px; margin: 0 auto; padding: 28px; display: grid; grid-template-columns: 250px minmax(0, 1fr) 220px; gap: 48px; align-items: start; }
+  .col-left, .col-right { position: sticky; top: var(--wsd-sticky-top); max-height: calc(100vh - var(--wsd-sticky-top) - 20px); overflow: auto; }
+  .col-right { display: grid; gap: 28px; }
+  .content { min-width: 0; }
+  .content .edit-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--soft); }
+  .ad { border-radius: 14px; padding: 16px; background: linear-gradient(135deg, #0f172a, #4c1d95); color: #e9d5ff; font-size: 13px; }
+  .ad strong { color: #fff; display: block; font-size: 15px; margin-bottom: 4px; }
+  .ad a { color: #fff; font-weight: 600; }
+  @media (max-width: 1100px) { .page { grid-template-columns: 230px minmax(0, 1fr); } .col-right { display: none; } .site-header websidian-search { width: 200px; } }
+  @media (max-width: 800px) { .page { grid-template-columns: 1fr; } .col-left { position: static; max-height: none; } .site-header websidian-nav, .cta { display: none; } .site-header websidian-search { flex: 1; } }
+
+  .site-footer { background: #0f172a; color: #94a3b8; margin-top: 60px; }
+  .site-footer .inner { max-width: 1320px; margin: 0 auto; padding: 44px 28px; display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 32px; }
+  .site-footer h4 { color: #fff; margin: 0 0 10px; font-size: 14px; }
+  .site-footer a { color: #cbd5e1; display: block; text-decoration: none; padding: 3px 0; font-size: 14px; }
+  .site-footer .copy { border-top: 1px solid #1e293b; text-align: center; padding: 16px; font-size: 13px; }
+  @media (max-width: 800px) { .site-footer .inner { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <a class="logo" href="docs.html"><i></i> Websidian <small>Docs</small></a>
+  <!-- The vault's top-level folders as the header menu -->
+  <websidian-nav for="docs" mode="tabs" home-label="Start"></websidian-nav>
+  <websidian-search for="docs" placeholder="Search docs"></websidian-search>
+  <a class="cta" href="#">Get started</a>
+</header>
+
+<section class="hero">
+  <div class="hero-inner">
+    <websidian-breadcrumbs for="docs" no-current></websidian-breadcrumbs>
+    <!-- The hero follows the page: title and description come from the note's frontmatter -->
+    <h1><websidian-field for="docs" name="title"></websidian-field></h1>
+    <p class="lede"><websidian-field for="docs" name="description" fallback="Everything you need to publish an Obsidian vault as a website."></websidian-field></p>
+    <div class="facts"><span><websidian-field for="docs" name="minutes"></websidian-field></span><span>Updated <websidian-field for="docs" name="modified"></websidian-field></span><span><websidian-field for="docs" name="folder"></websidian-field></span></div>
+  </div>
+</section>
+
+<main class="page">
+  <aside class="col-left" data-wsd-scroll>
+    <websidian-nav for="docs" counts></websidian-nav>
+  </aside>
+  <div class="content">
+    <!-- 2. The content area. Everything else on this page is optional. -->
+    <websidian-vault id="docs" src="http://127.0.0.1:8093/websidian/" hide-title set-title="{title} · Websidian Docs"></websidian-vault>
+    <websidian-pager for="docs"></websidian-pager>
+    <div class="edit-row"><span>Was this page useful? <a href="#">Yes</a> · <a href="#">No</a></span><span>Content from an Obsidian vault, rendered live by Websidian</span></div>
+  </div>
+  <aside class="col-right">
+    <websidian-toc for="docs"></websidian-toc>
+    <websidian-backlinks for="docs" heading="Referenced by"></websidian-backlinks>
+    <div class="ad"><strong>Self-host in 5 minutes</strong>One Node process, no database, no build step. <a href="#">Read the guide →</a></div>
+  </aside>
+</main>
+
+<footer class="site-footer">
+  <div class="inner">
+    <div><a class="logo" style="color:#fff" href="docs.html"><i></i> Websidian</a><p style="margin:10px 0 0;font-size:14px">Your Obsidian vault as a website. This page is plain HTML; the docs inside it are Markdown files.</p></div>
+    <div><h4>Product</h4><a href="#">Features</a><a href="#">Pricing</a><a href="#">Changelog</a></div>
+    <div><h4>Docs</h4><a href="#/01%20Guide/Quick%20start">Quick start</a><a href="#/01%20Guide/Configuration">Configuration</a><a href="#/01%20Guide/Embedding%20in%20your%20website">Embedding</a></div>
+    <div><h4>Company</h4><a href="#">About</a><a href="#">Blog</a><a href="#">Contact</a></div>
+  </div>
+  <div class="copy">© 2026 Example Co. · Demo host page</div>
+</footer>
+</body>
+</html>

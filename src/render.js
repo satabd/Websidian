@@ -13,10 +13,11 @@
 const fsp = require('fs/promises');
 const MarkdownIt = require('markdown-it');
 const { parseFrontmatter } = require('./vault');
+const { noteAccess } = require('./access');
 const { viewerHtml } = require('./excalidraw');
 
 // Bump when the renderer's output changes, so stale cache entries are dropped.
-const RENDER_VERSION = 8;   // 8: dir="auto" on blocks, page direction detected from the text
+const RENDER_VERSION = 10;   // 10: pages remember what they looked up; 9: limits on embeds, heading text of links, no trace of hidden targets; 8: dir="auto" on blocks, page direction detected from the text
 const MAX_EMBED_DEPTH = 3;
 const EXCALIDRAW_RE = /\.excalidraw(\.md)?$/i;
 
@@ -72,6 +73,7 @@ function pluginWikilinks(md) {
     const frag = fragment ? '#' + (fragment.startsWith('^') ? encodeURIComponent(fragment) : slugify(fragment)) : '';
     if (!target) return `<a href="${frag}" class="internal-link">${escapeHtml(label)}</a>`;
     const r = env.vault.resolve(target, env.rel);
+    if (!r && restricted(env.vault)) return escapeHtml(label);
     if (!r) return `<span class="internal-link unresolved" title="No note called “${escapeHtml(target)}”">${escapeHtml(label)}</span>`;
     const href = r.kind === 'note' ? env.vault.noteUrl(r.rel) + frag : env.vault.fileUrl(r.rel);
     return `<a href="${href}" class="internal-link">${escapeHtml(label)}</a>`;
@@ -99,10 +101,12 @@ function pluginWikilinks(md) {
       }
       if (exp) return `<img class="excalidraw" src="${env.vault.fileUrl(exp)}" alt="${escapeHtml(target)}" loading="lazy"${m ? ` width="${m[1]}"` : ''}>`;
       const note = env.vault.resolveNote(target, env.rel) || env.vault.resolveNote(stem + '.md', env.rel);
+      if (!note && restricted(env.vault)) return '';
       return `<span class="embed excalidraw-missing" title="Enable auto-export to SVG/PNG in the Excalidraw plugin to show this drawing on the web">✎ Drawing: ${escapeHtml(note ? note.replace(/\.md$/, '') : target)}</span>`;
     }
 
     const r = env.vault.resolve(target, env.rel);
+    if (!r && restricted(env.vault)) return '';
     if (!r) return `<span class="embed unresolved">Missing: ${escapeHtml(target)}</span>`;
 
     if (r.kind === 'file') {
@@ -121,7 +125,7 @@ function pluginWikilinks(md) {
     }
 
     // Note transclusion (whole note or one section), depth-limited.
-    if ((env.depth || 0) >= MAX_EMBED_DEPTH) return `<a class="internal-link" href="${env.vault.noteUrl(r.rel)}">${escapeHtml(target)}</a>`;
+    if ((env.depth || 0) >= MAX_EMBED_DEPTH || env.chain.includes(r.rel + '#' + fragment) || env.used.embeds >= MAX_EMBEDS || env.used.chars >= MAX_EMBED_CHARS) return `<a class="internal-link" href="${env.vault.noteUrl(r.rel)}">${escapeHtml(target)}</a>`;
     const sub = env.renderSync(r.rel, fragment, (env.depth || 0) + 1);
     env.deps.add(r.rel); for (const d of sub.deps) env.deps.add(d);
     const title = fragment.startsWith('^') ? (env.vault.note(r.rel)?.title || target) : (fragment || env.vault.note(r.rel)?.title || target);
@@ -146,8 +150,11 @@ function pluginBlockIds(md) {
         if (j >= 0) { t[j].attrSet('id', '^' + alone[1]); t.splice(i - 1, 3); i -= 2; }
         continue;
       }
-      const m = t[i].content.match(/^([\s\S]*?)[ \t]+\^([\w-]+)[ \t]*$/);
-      if (!m) continue;
+      // From the end: a pattern anchored at both ends is slow on a long run of spaces.
+      const trimmed = t[i].content.trimEnd();
+      const tail = trimmed.slice(-200).match(/[ \t]\^([\w-]+)$/);
+      if (!tail) continue;
+      const m = [null, trimmed.slice(0, trimmed.length - tail[0].length).trimEnd(), tail[1]];
       t[i].content = m[1];
       const opener = t[i - 1] && t[i - 1].type === 'paragraph_open' ? t[i - 1] : null;
       if (!opener) continue;
@@ -302,7 +309,7 @@ function pluginHeadings(md) {
     for (let i = 0; i < t.length; i++) {
       if (t[i].type !== 'heading_open') continue;
       const text = t[i + 1].children.filter(c => c.type === 'text' || c.type === 'code_inline').map(c => c.content).join('').trim()
-        || t[i + 1].content;
+        || t[i + 1].content.replace(/!?\[\[([^\[\]|]{0,500})(?:\|([^\[\]]{0,500}))?\]\]/g, (m, target, label) => label || target);   // a link's own words
       let id = slugify(text); const n = seen.get(id) || 0; seen.set(id, n + 1); if (n) id += '-' + n;
       t[i].attrSet('id', id);
       if (state.env.headings) state.env.headings.push({ level: Number(t[i].tag.slice(1)), text, id });
@@ -310,18 +317,39 @@ function pluginHeadings(md) {
   });
 }
 
+// In a reader's view, a local address that leads to nothing they may see is left out: it would show the path.
+// Addresses of the site around the vault ("/contact") are not the vault's and stay.
+function hiddenTarget(vault, href) {
+  if (!vault.viewer) return false;
+  const site = vault.siteUrl();
+  if (isExternal(href)) return false;
+  if (!href.startsWith('/')) return true;               // resolveRelativeHref makes every address it finds absolute
+  if (!href.startsWith(site)) return false;
+  let rel = href.slice(site.length).split(/[?#]/)[0];
+  try { rel = decodeURIComponent(rel); } catch { return true; }
+  rel = rel.replace(/\/+$/, '');
+  return !!rel && !vault.note(rel) && !vault.note(rel + '.md') && !vault.file(rel) && !vault.folderNode(rel);
+}
+
 function pluginLinksAndImages(md) {
   const defaultLink = md.renderer.rules.link_open || ((tokens, idx, o, e, self) => self.renderToken(tokens, idx, o));
   md.renderer.rules.link_open = (tokens, idx, opts, env, self) => {
     const tok = tokens[idx]; const href = tok.attrGet('href') || '';
     if (isExternal(href)) { tok.attrSet('target', '_blank'); tok.attrSet('rel', 'noopener'); tok.attrJoin('class', 'external-link'); }
-    else if (!href.startsWith('#')) tok.attrSet('href', resolveRelativeHref(href, env));
+    else if (!href.startsWith('#')) {
+      const to = resolveRelativeHref(href, env);
+      if (hiddenTarget(env.vault, to)) tok.attrs = tok.attrs.filter(a => a[0] !== 'href'); else tok.attrSet('href', to);
+    }
     return defaultLink(tokens, idx, opts, env, self);
   };
   const defaultImage = md.renderer.rules.image;
   md.renderer.rules.image = (tokens, idx, opts, env, self) => {
     const tok = tokens[idx]; const src = tok.attrGet('src') || '';
-    if (!isExternal(src)) { const r = env.vault.resolveFile(decodeURIComponent(src), env.rel); if (r) tok.attrSet('src', env.vault.fileUrl(r)); }
+    if (!isExternal(src)) {
+      let name = src; try { name = decodeURIComponent(src); } catch { /* a stray % */ }
+      const r = env.vault.resolveFile(name, env.rel);
+      if (r) tok.attrSet('src', env.vault.fileUrl(r)); else if (hiddenTarget(env.vault, src)) return escapeHtml(tok.content);
+    }
     tok.attrSet('loading', 'lazy');
     return defaultImage(tokens, idx, opts, env, self);
   };
@@ -420,6 +448,41 @@ function extractBlock(body, id) {
   return out.join('\n');
 }
 
+// The target exists, but not for this reader (access.js): a link is plain text and an embed leaves nothing,
+// instead of announcing that something is missing.
+// The same for a target that does not exist at all: otherwise a link would tell whether a hidden note exists.
+function restricted(vault) { return !!vault.viewer; }
+
+// A reader's view (access.js) checks the text just read: its `access:` may be newer than the last scan.
+function readable(vault, rel, text) { return !vault.mayRead || vault.mayRead(rel, text, parseFrontmatter(text).data); }
+
+// A few short notes that embed each other must not grow into a huge page.
+const MAX_EMBEDS = 200, MAX_EMBED_CHARS = 3_000_000;
+
+// What a page asked the vault while it was rendered (where a link leads, whether a file exists), with the
+// answers. The page is still right as long as the answers are, however many other files come and go. It also
+// tells whether a page rendered for one reader is the same for another.
+const ASKED = ['resolve', 'resolveNote', 'resolveFile', 'resolveDrawing', 'isDrawing', 'noteUrl', 'note', 'file', 'folderNode'];
+const MAX_ASKED = 3000;
+// Only what the renderer uses of the answer: a note's title, or that there is one.
+const answer = (method, a) => (a === null || a === undefined || a === false ? 0 : method === 'note' ? [a.title] : method === 'file' || method === 'folderNode' ? 1 : a);
+function listen(vault) {
+  const asked = new Map(), ear = Object.create(vault);
+  for (const m of ASKED) ear[m] = (...args) => {
+    const out = vault[m](...args);
+    const key = JSON.stringify([m, ...args]);
+    if (!asked.has(key)) asked.set(key, JSON.stringify(answer(m, out)));
+    return out;
+  };
+  return { ear, asked };
+}
+// Whether the vault (or a reader's view of it) still gives all these answers. `asked` is null for a page with
+// too many of them: it is then tied to the whole list of files.
+function sameAnswers(vault, entry) {
+  if (!entry.asked) return entry.list === vault.listHash + vault.metaHash;
+  return entry.asked.every(([question, was]) => { const [m, ...args] = JSON.parse(question); return JSON.stringify(answer(m, vault[m](...args))) === was; });
+}
+
 class Renderer {
   constructor() { this.md = createMarkdown(); this.mdSafe = createMarkdown({ html: false }); this.sourceCache = new Map(); }
   mdFor(vault) { return vault && vault.untrusted ? this.mdSafe : this.md; }
@@ -430,7 +493,15 @@ class Renderer {
     const st = await fsp.stat(abs);
     const stamp = `${st.mtimeMs}-${st.size}`;
     const text = await fsp.readFile(abs, 'utf8');
+    if (!readable(vault, rel, text)) throw Object.assign(new Error('Not found'), { status: 404 });
     return { text, stamp, mtimeMs: st.mtimeMs };
+  }
+
+  // Only the plain text of a note, for search: no page is made, so nothing needs to be kept.
+  async readText(vault, rel) {
+    const { text } = await this.read(vault, rel);
+    const { data, body } = parseFrontmatter(text);
+    return { text: plainText(body), access: vault.access ? noteAccess(data, text) : undefined };
   }
 
   // Render a note. Transclusions are rendered synchronously from sources we
@@ -444,29 +515,34 @@ class Renderer {
   // images resolve relative to that path). Used for the editor's live preview
   // of unsaved text; the disk file, if any, is not read. `safe` renders without raw HTML
   // whatever the site allows — for text an agent wrote (the editor's agent panel).
-  async renderSource(vault, rel, text, { stamp = 'preview', mtimeMs = Date.now(), safe = false } = {}) {
+  async renderSource(real, rel, text, { stamp = 'preview', mtimeMs = Date.now(), safe = false } = {}) {
+    const { ear: vault, asked } = listen(real);
     const sources = new Map([[rel, text]]);
     // Preload every note this one might transclude (one level is enough to seed;
     // deeper levels are loaded on demand with a sync read, which is rare).
     for (const m of text.matchAll(/!\[\[([^\]|#]+)/g)) {
       const r = vault.resolve(m[1].trim(), rel);
-      if (r && r.kind === 'note' && !sources.has(r.rel)) { try { sources.set(r.rel, await fsp.readFile(require('path').join(vault.root, r.rel), 'utf8')); } catch { /* skip */ } }
+      if (r && r.kind === 'note' && !sources.has(r.rel)) { try { const t = await fsp.readFile(require('path').join(vault.root, r.rel), 'utf8'); sources.set(r.rel, readable(vault, r.rel, t) ? t : ''); } catch { /* skip */ } }
     }
     const deps = new Set(); const headings = [];
     const md = safe ? this.mdSafe : this.mdFor(vault);
     const env = {
       vault, rel, depth: 0, deps, headings,
+      chain: [rel + '#'], used: { embeds: 0, chars: 0 },   // what is being embedded, and how much so far (shared by all levels)
       renderSync(subRel, fragment, depth) {
         let src = sources.get(subRel);
-        if (src == null) { try { src = require('fs').readFileSync(require('path').join(vault.root, subRel), 'utf8'); } catch { src = ''; } }
+        if (src == null) { try { src = require('fs').readFileSync(require('path').join(vault.root, subRel), 'utf8'); } catch { src = ''; } if (!readable(vault, subRel, src)) src = ''; }
         let body = parseFrontmatter(src).body;
         if (fragment) {
           const sec = fragment.startsWith('^') ? extractBlock(body, fragment.slice(1)) : extractSection(body, fragment);
           body = sec == null ? `> [!warning] “${fragment}” not found in ${subRel}` : sec;
         }
         const subDeps = new Set();
-        const subEnv = { ...env, rel: subRel, depth, deps: subDeps, headings: [] };
-        return { html: md.render(body, subEnv), deps: subDeps };
+        const subEnv = { ...this, rel: subRel, depth, deps: subDeps, headings: [], chain: [...this.chain, subRel + '#' + fragment] };
+        this.used.embeds++;
+        const html = md.render(body, subEnv);
+        this.used.chars += html.length;
+        return { html, deps: subDeps };
       },
     };
     const { data, body } = parseFrontmatter(text);
@@ -476,7 +552,9 @@ class Renderer {
     for (const d of deps) { try { const st = await fsp.stat(require('path').join(vault.root, d)); depList.push({ rel: d, stamp: `${st.mtimeMs}-${st.size}` }); } catch { depList.push({ rel: d, stamp: 'missing' }); } }
     const plain = plainText(body);
     const { dir, lang } = detectDirection(plain);
-    return { html, data, headings, stamp, mtimeMs, deps: depList, text: plain, dir, lang, version: RENDER_VERSION };
+    const access = vault.access ? noteAccess(data, text) : undefined;
+    const kept = asked.size <= MAX_ASKED ? { asked: [...asked] } : { asked: null, list: real.listHash + real.metaHash };
+    return { ...kept, access, html, data, headings, stamp, mtimeMs, deps: depList, text: plain, dir, lang, version: RENDER_VERSION };
   }
 }
 
@@ -484,12 +562,13 @@ class Renderer {
 function plainText(body) {
   return body
     .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/!\[\[[^\]]*\]\]/g, ' ')
-    .replace(/\[\[([^\]|]*)\|?([^\]]*)\]\]/g, (m, a, b) => b || a)
+    .replace(/!\[\[[^\[\]]{0,1000}\]\]/g, ' ')
+    .replace(/\[\[([^\[\]|]{0,500})(?:\|([^\[\]]{0,500}))?\]\]/g, (m, a, b) => b || a)
+    .replace(/\]\([^()\n]{0,2000}\)/g, ' ')   // where a Markdown link leads is not text
     .replace(/\[![\w-]+\][+-]?/g, ' ')      // callout markers
     .replace(/(?:^|\s)\^[\w-]+(?=\s|$)/g, ' ') // block ids
-    .replace(/\[\^[^\]]+\]:?/g, ' ')          // footnote refs
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/\[\^[^\[\]]{1,200}\]:?/g, ' ')          // footnote refs
+    .replace(/<[^<>]{1,2000}>/g, ' ')
     .replace(/[#>*_`|=-]+/g, ' ')
     .replace(/\s+/g, ' ').trim();
 }
@@ -500,7 +579,7 @@ function plainText(body) {
 // note's language. Returns { dir: 'rtl' | 'ltr', lang: 'ar' | 'he' | '' }.
 const count = (s, re) => (s.match(re) || []).length;
 function detectDirection(text) {
-  const s = String(text || '').replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, ' ').replace(/`[^`\n]*`/g, ' ');
+  const s = String(text || '').replace(/\b[a-z][a-z0-9+.-]{0,20}:\/\/\S+/gi, ' ').replace(/`[^`\n]*`/g, ' ');
   const arabic = count(s, /(?=\p{L})\p{Script=Arabic}/gu);
   const hebrew = count(s, /(?=\p{L})\p{Script=Hebrew}/gu);
   const rtl = arabic + hebrew;
@@ -508,4 +587,4 @@ function detectDirection(text) {
   return { dir: 'rtl', lang: arabic >= hebrew ? 'ar' : 'he' };
 }
 
-module.exports = { Renderer, RENDER_VERSION, slugify, escapeHtml, extractSection, extractBlock, detectDirection };
+module.exports = { sameAnswers, Renderer, RENDER_VERSION, slugify, escapeHtml, extractSection, extractBlock, detectDirection };

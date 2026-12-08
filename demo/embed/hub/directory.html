@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>{{head}}<title>Companies · Sample Hub</title></head>
+<body>{{top}}
+<main class="dir">
+  <websidian-vault id="cos" src="/_vault/profiles/" headless route-base="/companies/" set-title="{title} · Sample Hub"></websidian-vault>
+  <h1><websidian-field for="cos" name="title"></websidian-field></h1>
+  <p class="lead"><websidian-field for="cos" name="description"></websidian-field></p>
+  <!-- One card per company folder. Copy a folder in, and a card appears. -->
+  <websidian-list for="cos" folder="" show="folders" sort="title"><template>
+    <article class="card co">
+      <div class="co-top"><img src="{logo}" alt="" loading="lazy"><h3><a href="{url}">{title}</a></h3></div>
+      <p>{description}</p>
+      <div><span class="chip" data-wsd-if="sector">{sector}</span><span class="chip" data-wsd-if="address">{address}</span></div>
+      <a href="{url}">Open profile →</a>
+    </article>
+  </template></websidian-list>
+</main>
+</body></html>

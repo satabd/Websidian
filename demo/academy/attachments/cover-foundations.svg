@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 260" role="img" aria-label="Coffee cherries and beans">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14532d"/><stop offset="1" stop-color="#4d7c0f"/></linearGradient></defs>
+  <rect width="600" height="260" fill="url(#g)"/>
+  <path d="M60 230C160 120 300 80 560 40" stroke="#a3e635" stroke-width="6" fill="none" opacity=".5"/>
+  <g fill="#86efac" opacity=".85"><ellipse cx="200" cy="120" rx="46" ry="20" transform="rotate(-25 200 120)"/><ellipse cx="380" cy="70" rx="40" ry="17" transform="rotate(-15 380 70)"/></g>
+  <g fill="#dc2626"><circle cx="270" cy="150" r="24"/><circle cx="305" cy="128" r="22"/><circle cx="300" cy="170" r="20"/></g>
+  <g fill="#fca5a5" opacity=".7"><circle cx="262" cy="142" r="6"/><circle cx="298" cy="120" r="5"/></g>
+  <g fill="#78350f"><ellipse cx="450" cy="170" rx="34" ry="24" transform="rotate(30 450 170)"/><ellipse cx="510" cy="200" rx="30" ry="21" transform="rotate(-20 510 200)"/></g>
+  <g stroke="#3f1d0b" stroke-width="4" fill="none"><path d="M432 152c18 10 22 26 36 38"/><path d="M494 190c14 0 22 10 32 18"/></g>
+</svg>

@@ -177,13 +177,17 @@ class WebsidianPlugin:
     def on_transform_llm_output(self, response_text: str = "", session_id: str = "", **kwargs: Any) -> Optional[str]:
         try:
             pending = self.tracker.take_pending(session_id or kwargs.get("task_id") or "default")
-            if not pending or not self.settings().append_links:
+            settings = self.settings()
+            if not pending or not settings.append_links:
                 return None
+            platform = kwargs.get("platform") or ""
+            pending, unreachable = self._chat_links(pending, platform, settings)
             text = response_text or ""
             missing = [e for e in pending if not e.get("view") or e["view"] not in text]
             if not missing:
                 return None  # the agent already shared every link
-            return text.rstrip() + "\n\n" + links.format_links_block(missing)
+            return text.rstrip() + "\n\n" + links.format_links_block(missing) + (
+                "\n" + self._unreachable_hint(platform) if unreachable else "")
         except Exception as exc:
             logger.debug("websidian transform_llm_output failed: %s", exc)
             return None
@@ -225,7 +229,9 @@ class WebsidianPlugin:
             return json.dumps({"error": f"websidian_links failed: {exc}"})
 
     # -- slash command ----------------------------------------------------------------------------
-    def handle_brain_command(self, raw_args: str = "") -> str:
+    def handle_brain_command(self, raw_args: str = "", platform: str = "", **_context: Any) -> str:
+        # Hermes passes the calling session's ``platform`` (and session_id, source, ...) to a handler that
+        # declares it; older Hermes calls handler(raw_args), which reads as a local session.
         settings = self.settings()
         if not settings.vaults:
             return "websidian: no vaults configured. Set plugins.entries.websidian.settings.vaults in config.yaml."
@@ -235,10 +241,44 @@ class WebsidianPlugin:
             return f"No notes matching '{query}'." if query else "No notes found in the configured vaults."
         title = f"Notes matching '{query}' (most recent first):" if query else "Recently modified notes:"
         lines = [title]
+        notes, unreachable = self._chat_links(notes, platform, settings)
         for n in notes:
             name = n["rel"][:-3]
-            lines.append(f"- {name}: {n['view']}" if n["view"] else f"- {name} ({n['path']})")
+            if n["view"]:
+                lines.append(f"- {name}: {n['view']}")
+            else:
+                lines.append(f"- {name}" if n.get("no_link") else f"- {name} ({n['path']})")
+        if unreachable:
+            lines.append(self._unreachable_hint(platform))
         return "\n".join(lines)
+
+    # -- links for the calling chat ---------------------------------------------------------------
+    @staticmethod
+    def _chat_links(entries: List[Dict[str, Any]], platform: str, settings: guard.Settings):
+        """``entries`` with their view/edit links usable from ``platform``, and whether any was dropped.
+        On the machine itself nothing changes; in a chat a localhost link moves onto ``dashboard.chat_base``,
+        or is dropped (``no_link``) when that is not set, since it would open nothing on a phone."""
+        if not links.is_chat_platform(platform):
+            return entries, False
+        base, chat_base = settings.dashboard["public_base"], settings.dashboard["chat_base"]
+        out, unreachable = [], False
+        for e in entries:
+            e = dict(e)
+            if e.get("view"):
+                view = links.chat_url(e["view"], base, chat_base)
+                if not view:
+                    unreachable = True
+                    e["no_link"] = "a localhost link, which will not open from this chat"
+                e["view"] = view
+            if e.get("edit"):
+                e["edit"] = links.chat_url(e["edit"], base, chat_base) if e["view"] else ""
+            out.append(e)
+        return out, unreachable
+
+    @staticmethod
+    def _unreachable_hint(platform: str) -> str:
+        return (f"(Websidian links point at localhost, which will not open from {platform}. Set "
+                "plugins.entries.websidian.settings.dashboard.chat_base to an address this chat can reach.)")
 
     # -- system prompt ----------------------------------------------------------------------------
     def system_prompt(self, _session_info: Any = None) -> str:

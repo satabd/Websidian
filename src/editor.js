@@ -17,6 +17,7 @@ const path = require('path');
 const fsp = require('fs/promises');
 const crypto = require('crypto');
 const express = require('express');
+const { asyncSafe } = require('./asyncsafe');
 const { safeEqual, parseCookies } = require('./auth');
 const { RateLimiter } = require('./ratelimit');
 const assistLib = require('./assist');
@@ -465,9 +466,9 @@ function install(router, { config, vaults, bySlug, renderer, log, layoutVersion,
     next();
   }
 
-  const ed = express.Router({ mergeParams: true });
+  const ed = asyncSafe(express.Router({ mergeParams: true }));
   router.use('/:site/_edit', gate, ed);
-  const api = express.Router({ mergeParams: true });
+  const api = asyncSafe(express.Router({ mergeParams: true }));
   router.use('/:site/_api', gate, api);
 
   // -- login / logout --------------------------------------------------------------
@@ -607,7 +608,7 @@ function install(router, { config, vaults, bySlug, renderer, log, layoutVersion,
     if (current) { try { if ((await fsp.readFile(t.abs, 'utf8')).includes('\r\n')) text = text.replace(/\r?\n/g, '\r\n'); } catch { /* keep LF */ } }
     try { await atomicWrite(t.abs, text); } catch (e) { log('edit-error', { site: vault.slug, rel: t.rel, message: e.message }); return res.status(500).json({ error: 'Could not write the note: ' + e.message }); }
     const stamp = await stampOf(t.abs);
-    await vault.scan();
+    await vault.update([t.rel]);
     log('edit', { site: vault.slug, user: req.user, rel: t.rel, action: current ? 'save' : 'create', bytes: Buffer.byteLength(text) });
     res.status(current ? 200 : 201).json({ ok: true, rel: t.rel, stamp, created: !current, url: vault.noteUrl(t.rel), editUrl: vault.editUrl(t.rel), title: vault.note(t.rel)?.title || t.rel });
   });
@@ -625,7 +626,7 @@ function install(router, { config, vaults, bySlug, renderer, log, layoutVersion,
     if (confirmNeeded) return res.status(428).json(confirmNeeded);
     try { await fsp.mkdir(path.dirname(dest), { recursive: true }); await fsp.rename(t.abs, dest); }
     catch (e) { log('edit-error', { site: vault.slug, rel: t.rel, message: e.message }); return res.status(500).json({ error: 'Could not move the note: ' + e.message }); }
-    await vault.scan();
+    await vault.update([t.rel]);
     log('edit', { site: vault.slug, user: req.user, rel: t.rel, action: 'trash' });
     res.json({ ok: true, rel: t.rel, trashed: path.relative(vault.root, dest).split(path.sep).join('/') });
   });
@@ -766,10 +767,10 @@ function install(router, { config, vaults, bySlug, renderer, log, layoutVersion,
 
     // The reading view's door. Signed in by the trusted proxy only (req.proxyUser exists only when proxyAuth
     // checked the secret and the network): a public reader has no identity, so no agent.
-    const ask = express.Router({ mergeParams: true });
+    const ask = asyncSafe(express.Router({ mergeParams: true }));
     router.use('/:site/_ask', (req, res, next) => {
       const vault = bySlug.get(req.params.site);
-      if (!vault || !agentsOn(vault) || vault.agents !== 'readers') return next('router');
+      if (!vault || !agentsOn(vault) || vault.agents !== 'readers' || vault.access) return next('router');   // an agent reads the whole vault, so never on a site with per-reader rules
       if (!req.proxyUser) return res.status(401).json({ error: 'Sign in through the dashboard to talk to an agent.' });
       // CSRF: a cross-site form cannot set this header.
       if (req.method !== 'GET' && !req.headers['x-requested-with']) return res.status(403).json({ error: 'Missing X-Requested-With header' });

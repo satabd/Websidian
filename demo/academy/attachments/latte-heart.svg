@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 240" role="img" aria-label="Four steps of pouring a latte art heart">
+  <style>text{font:600 18px system-ui,sans-serif;fill:#7c2d12}</style>
+  <rect width="880" height="240" rx="18" fill="#fff7ed"/>
+  <g transform="translate(110 110)"><circle r="78" fill="#7c2d12"/><circle r="70" fill="#9a3412"/><circle r="8" fill="#fed7aa"/><text y="118" text-anchor="middle">1 · Tilt and fill</text></g>
+  <g transform="translate(330 110)"><circle r="78" fill="#7c2d12"/><circle r="70" fill="#a16207"/><circle r="12" fill="#fde7c7" opacity=".7"/><text y="118" text-anchor="middle">2 · Fill from high</text></g>
+  <g transform="translate(550 110)"><circle r="78" fill="#7c2d12"/><circle r="70" fill="#9a3412"/><circle r="38" fill="#fff1dc"/><text y="118" text-anchor="middle">3 · Drop and pour</text></g>
+  <g transform="translate(770 110)"><circle r="78" fill="#7c2d12"/><circle r="70" fill="#9a3412"/><path d="M0 34C-62-6-34-56 0-26 34-56 62-6 0 34z" fill="#fff1dc"/><path d="M0-40V40" stroke="#9a3412" stroke-width="3"/><text y="118" text-anchor="middle">4 · Lift and cut</text></g>
+</svg>

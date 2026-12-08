@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guides · FieldHub (integration mockup)</title>
+<!-- The two lines a site adds (in index.html of a single-page app) -->
+<link rel="stylesheet" href="http://127.0.0.1:8093/_static/websidian-embed.css?v=15">
+<script src="http://127.0.0.1:8093/_static/websidian-embed.js?v=15" defer></script>
+<script src="switcher.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* FieldHub is an invented community site: Inter, dark ink on a pale page, a teal brand colour, blue links. */
+  :root { --ink: #101828; --soft: #475467; --line: #e4e7ec; --page: #f0f5fa; --amber: #14b8a6; --blue: #1d4ed8;
+          --wsd-accent: var(--blue); --wsd-font: Inter, "Noto Sans Arabic", sans-serif; --wsd-sticky-top: 96px; --wsd-scroll-offset: 96px; --wsd-radius: 12px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 Inter, "Noto Sans Arabic", sans-serif; color: var(--ink); background: var(--page); }
+  html[dir="rtl"] body { font-family: "Noto Sans Arabic", Inter, sans-serif; }
+  a { color: var(--blue); }
+  .mock { background: #101828; color: #fcd34d; font-size: 12px; text-align: center; padding: 5px 12px; }
+  .mock a { color: #fff; }
+
+  /* header */
+  .hdr { position: sticky; top: 0; z-index: 30; background: rgba(255,255,255,.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .hdr-in { max-width: 1240px; margin: 0 auto; height: 80px; display: flex; align-items: center; gap: 28px; padding: 0 20px; }
+  .logo { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); font-weight: 800; letter-spacing: .02em; font-size: 22px; direction: ltr; }
+  .logo .rh { background: var(--amber); padding: 2px 6px; border-radius: 3px; font-size: 19px; }
+  .logo .hub { background: var(--amber); padding: 0 6px; border-radius: 3px; }
+  .menu { display: flex; gap: 22px; font-weight: 500; font-size: 16px; }
+  .menu a { color: var(--ink); text-decoration: none; padding: 26px 0 24px; border-bottom: 3px solid transparent; }
+  .menu a.on { color: var(--blue); border-color: var(--blue); }
+  .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin-inline-start: auto; }
+  .lang button { border: 0; background: none; font: 600 14px Inter, sans-serif; color: var(--soft); padding: 5px 12px; border-radius: 7px; cursor: pointer; }
+  .lang button.on { background: #e8f0fd; color: var(--blue); }
+  .signin { color: var(--blue); text-decoration: none; font-weight: 500; }
+  .join { background: var(--amber); color: var(--ink); text-decoration: none; font-weight: 600; padding: 9px 14px; border-radius: 8px; white-space: nowrap; }
+
+  /* the Guides hero */
+  .hero { background: linear-gradient(180deg, #fff, var(--page)); border-bottom: 1px solid var(--line); }
+  .hero-in { max-width: 1240px; margin: 0 auto; padding: 26px 20px 22px; }
+  .hero h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: -.02em; }
+  .hero p { margin: 0 0 18px; color: var(--soft); }
+  .tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: stretch; }
+  .tools websidian-search { flex: 1; min-width: 260px; max-width: 580px; --wsd-input-bg: #fff; }
+  .tools websidian-search .wsd-search input { border-radius: 10px; padding-block: 11px; background: #fff; border-color: #d0d5dd; }
+  .gl { display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #d0d5dd; border-radius: 10px; padding: 0 16px; font-weight: 600; text-decoration: none; }
+
+  /* category chips = the vault's top-level folders */
+  .chips { max-width: 1240px; margin: 0 auto; padding: 18px 20px 0; }
+  .chips websidian-nav .wsd-tabs { gap: 10px; flex-wrap: wrap; }
+  .chips websidian-nav .wsd-tabs a { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 7px 18px; opacity: 1; color: var(--ink); font-weight: 500; font-size: 15px; }
+  .chips websidian-nav .wsd-tabs a.is-current { border: 1.5px solid var(--blue); color: var(--blue); background: #f5f8ff; }
+  .chips small { display: block; color: var(--soft); font-size: 12px; margin-top: 8px; }
+
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 18px 20px 50px; }
+  .grid-cards websidian-cards { --wsd-card-bg: #fff; --wsd-card-min: 340px; }
+  .grid-cards .wsd-card { border-color: var(--line); box-shadow: 0 1px 2px rgba(16,24,40,.05); }
+  .grid-cards .wsd-card-icon { font-size: 30px; }
+  body.reading .grid-cards { display: none; }
+  body:not(.reading) .article { display: none; }
+
+  .article { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+  .paper { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: clamp(20px, 3.5vw, 40px); }
+  .paper websidian-breadcrumbs { margin-bottom: 14px; }
+  .checked { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--soft); margin: -4px 0 18px; }
+  .checked b { color: #067647; font-weight: 600; }
+  .side { position: sticky; top: var(--wsd-sticky-top); display: grid; gap: 16px; }
+  .box { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+  .cta { background: #fff8e6; border-color: #fde7b0; }
+  .cta strong { display: block; margin-bottom: 4px; }
+  .cta a { display: inline-block; margin-top: 10px; }
+  .disclaimer { font-size: 13px; color: var(--soft); margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+  footer { background: #101828; color: #98a2b3; }
+  footer .in { max-width: 1240px; margin: 0 auto; padding: 36px 20px; display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 24px; font-size: 14px; }
+  footer h4 { color: #fff; margin: 0 0 8px; } footer a { color: #d0d5dd; display: block; text-decoration: none; padding: 2px 0; }
+  @media (max-width: 560px) { .hdr .join { display: none; } .hdr-in { gap: 12px; height: 64px; } .logo { font-size: 18px; } }
+  @media (max-width: 960px) { .menu, .signin { display: none; } .article { grid-template-columns: minmax(0, 1fr); } .side { position: static; } footer .in { grid-template-columns: 1fr; } }
+  /* A part with nothing to show hides itself; so does the box around it. */
+  .box:has(> websidian-toc[hidden]), .box:has(> websidian-backlinks[hidden]), .card:has(> websidian-toc[hidden]), .card:has(> websidian-backlinks[hidden]) { display: none; }
+</style>
+</head>
+<body>
+<div class="mock">Integration mockup made with Websidian's embed kit, on an invented site. Content is sample text from <code>demo/fieldguides</code>.</div>
+<header class="hdr"><div class="hdr-in">
+  <a class="logo" href="#/"><span class="rh">FH</span> FIELD <span class="hub">HUB</span></a>
+  <nav class="menu"><a href="#">Home</a><a href="#">Companies</a><a href="#">People</a><a href="#">Tenders</a><a class="on" href="#/">Resources ▾</a></nav>
+  <div class="lang" role="group" aria-label="Language"><button id="en" class="on">EN</button><button id="ar">ع</button></div>
+  <a class="signin" href="#">Sign in</a><a class="join" href="#">Join community</a>
+</div></header>
+
+<section class="hero"><div class="hero-in">
+  <h1 id="heroTitle">Guides</h1>
+  <p id="heroText">Plain-language guides to working in and around the oil fields, with their sources and the date they were last checked.</p>
+  <div class="tools">
+    <websidian-search for="guides" placeholder="Search by title or topic"></websidian-search>
+    <a class="gl" href="#/Glossary">▤ Open the glossary →</a>
+  </div>
+</div></section>
+
+<div class="chips">
+  <!-- The category chips are the vault's top-level folders: add a folder in Obsidian, get a chip -->
+  <websidian-nav for="guides" mode="tabs" home-label="All"></websidian-nav>
+  <small>Always confirm details with the official body before you act.</small>
+</div>
+
+<div class="wrap">
+  <!-- Home: every category as a card; inside a category, its guides -->
+  <div class="grid-cards"><websidian-cards for="guides" follow></websidian-cards></div>
+
+  <div class="article">
+    <article class="paper">
+      <websidian-breadcrumbs for="guides" home-label="Guides" separator="›"></websidian-breadcrumbs>
+      <div class="checked"><span>✔ Last checked <b><websidian-field for="guides" name="checked" fallback="—"></websidian-field></b></span><span><websidian-field for="guides" name="minutes"></websidian-field></span><span><websidian-field for="guides" name="tags" as="tags"></websidian-field></span></div>
+      <websidian-vault id="guides" src="http://127.0.0.1:8093/fieldguides/" hide-section set-title="{title} · FieldHub"></websidian-vault>
+      <websidian-pager for="guides"></websidian-pager>
+      <p class="disclaimer">Something out of date? Tell us in the community feed — the guide is a Markdown file and is fixed in minutes.</p>
+    </article>
+    <aside class="side">
+      <div class="box"><websidian-toc for="guides" heading="On this page"></websidian-toc></div>
+      <div class="box"><websidian-backlinks for="guides" heading="Related guides"></websidian-backlinks></div>
+      <div class="box cta"><strong>Work in the field?</strong>Join the community to ask questions and share what you know.<a class="join" href="#">Join community</a></div>
+    </aside>
+  </div>
+</div>
+
+<footer><div class="in">
+  <div><a class="logo" style="color:#fff" href="#/"><span class="rh">FH</span> FIELD <span class="hub">HUB</span></a><p>A sample community for oil and gas field work.</p></div>
+  <div><h4>Read and learn</h4><a href="#/">Guides</a><a href="#/Glossary">Glossary</a><a href="#/04%20Health%20%26%20safety/">HSE learning</a></div>
+  <div><h4>Explore</h4><a href="#">Companies</a><a href="#">People</a><a href="#">Tenders</a></div>
+</div></footer>
+
+<script>
+  const vault = document.getElementById('guides');
+  let current = null;
+  vault.addEventListener('websidian:navigate', e => {
+    current = e.detail.page;
+    const home = e.detail.path === '';
+    const folder = current.kind === 'section' || (current.section && current.kind === 'note');
+    // Home and category pages show cards; a guide shows the article.
+    document.body.classList.toggle('reading', !home && !folder);
+    document.getElementById('heroTitle').textContent = home ? 'Guides' : current.title;
+    document.getElementById('heroText').textContent = (current.data && current.data.description) || '';
+    // The page language follows the guide (an Arabic guide turns the whole page right-to-left).
+    setLang(current.lang === 'ar' ? 'ar' : 'en', false);
+  });
+  function setLang(lang, follow) {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.getElementById('en').classList.toggle('on', lang === 'en');
+    document.getElementById('ar').classList.toggle('on', lang === 'ar');
+    // EN / ع jumps to the same guide in the other language when the vault has it (frontmatter `translations:`).
+    if (follow && current) {
+      const t = (current.translations || []).find(x => x.lang === lang);
+      if (t) Websidian.get('guides').go(t.path);
+    }
+  }
+  document.getElementById('en').onclick = () => setLang('en', true);
+  document.getElementById('ar').onclick = () => setLang('ar', true);
+</script>
+</body>
+</html>

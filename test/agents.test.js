@@ -196,7 +196,8 @@ test('unifiedDiff shows what changed with context', () => {
 
 // ---- over HTTP, with a fake agent ------------------------------------------
 
-const PORT = 19250 + Math.floor(Math.random() * 300);
+const RUN = `${process.pid}-${Date.now()}`;   // not the process number alone: the system uses it again
+const PORT = 33000 + Math.floor(Math.random() * 400);
 const PROXY_SECRET = 'p'.repeat(40);
 const url = p => `http://127.0.0.1:${PORT}${p}`;
 let tmp, proc, out = '', cookie = '', agentLog;
@@ -217,11 +218,11 @@ async function turn(message, extra = {}) {
 
 before(async () => {
   tmp = makeVault({ ...FIXTURE, 'SOUL.md': '# soul\n' });
-  agentLog = path.join(os.tmpdir(), `ws-fake-agent-${process.pid}-${Date.now()}.log`);
+  agentLog = path.join(os.tmpdir(), `ws-fake-agent-${RUN}.log`);
   const skills = path.join(tmp.root, '..', path.basename(tmp.root) + '-skills');
   fs.mkdirSync(path.join(skills, 'skills', 'obsidian-markdown'), { recursive: true });
   fs.writeFileSync(path.join(skills, 'skills', 'obsidian-markdown', 'SKILL.md'), '---\nname: obsidian-markdown\ndescription: OFM\n---\n');
-  const cfg = path.join(os.tmpdir(), `ws-agents-cfg-${process.pid}.json`);
+  const cfg = path.join(os.tmpdir(), `ws-agents-cfg-${RUN}.json`);
   fs.writeFileSync(cfg, JSON.stringify({
     port: PORT, host: '127.0.0.1', cacheDir: false, warm: false, log: false,
     sites: [{ slug: 's', title: 'S', root: tmp.root, home: 'Home' }, { slug: 'off', title: 'Off', root: tmp.root, agents: false },
@@ -231,7 +232,7 @@ before(async () => {
     rateLimit: { agents: 1000 },
     agents: {
       skills: [skills],
-      stateFile: path.join(os.tmpdir(), `ws-agents-state-${process.pid}.json`),
+      stateFile: path.join(os.tmpdir(), `ws-agents-state-${RUN}.json`),
       list: [{ id: 'fake', backend: 'claude-cli', label: 'Fake', command: [process.execPath, path.join(__dirname, 'fake-agent.js')], modes: ['review', 'edit'], env: { FAKE_AGENT_LOG: agentLog } }],
     },
   }));
@@ -245,7 +246,7 @@ before(async () => {
   const login = await fetch(url('/s/_edit/_login'), { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'user=u&password=p', redirect: 'manual' });
   cookie = (login.headers.get('set-cookie') || '').split(';')[0];
 });
-after(() => { if (proc) proc.kill(); if (tmp) tmp.rm(); try { fs.rmSync(agentLog, { force: true }); } catch { /* */ } });
+after(() => { if (proc) proc.kill(); if (tmp) tmp.rm(); for (const f of [agentLog, path.join(os.tmpdir(), `ws-agents-cfg-${RUN}.json`), path.join(os.tmpdir(), `ws-agents-state-${RUN}.json`)]) { try { fs.rmSync(f, { force: true }); } catch { /* */ } } });
 
 test('the menu lists the configured agent and the skills; signed out it is 401, on an opted-out site 404', async () => {
   const j = await (await api('GET', 'agents')).json();

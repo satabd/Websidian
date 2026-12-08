@@ -10,20 +10,129 @@
       "title": "Websidian demo",
       "root": "vault",
       "home": "Start Here",
-      "brand": { "name": "Websidian demo", "color": "#7c3aed" }
+      "brand": {
+        "name": "Websidian demo",
+        "color": "#7c3aed"
+      }
     },
     {
       "slug": "websidian",
       "title": "Websidian docs",
       "root": "../docs",
       "home": "Start Here",
-      "folderNames": { "01 Guide": "Guide", "02 Reference": "Reference", "03 Internals": "Internals", "04 Planning": "Planning" },
-      "brand": { "name": "Websidian docs", "color": "#7c3aed" }
+      "folderNames": {
+        "01 Guide": "Guide",
+        "02 Reference": "Reference",
+        "03 Internals": "Internals",
+        "04 Planning": "Planning"
+      },
+      "brand": {
+        "name": "Websidian docs",
+        "color": "#7c3aed"
+      }
+    },
+    {
+      "slug": "academy",
+      "title": "Barista Academy",
+      "root": "academy",
+      "home": "Welcome",
+      "folderNames": {
+        "01 Foundations": "Foundations",
+        "02 Espresso": "Espresso",
+        "03 Service": "Service",
+        "04 Reference": "Reference",
+        "05 Assessment": "Assessment"
+      },
+      "brand": {
+        "name": "Barista Academy",
+        "color": "#b45309"
+      }
+    },
+    {
+      "slug": "fieldguides",
+      "title": "Field Guides (sample)",
+      "root": "fieldguides",
+      "home": "Guides",
+      "folderNames": {
+        "01 Oil fields": "Oil fields",
+        "02 Careers": "Careers",
+        "03 Doing business": "Doing business",
+        "04 Health & safety": "Health & safety"
+      },
+      "brand": {
+        "name": "Field Guides",
+        "color": "#1d4ed8"
+      },
+      "embed": {
+        "fields": [
+          "checked"
+        ],
+        "publicBase": "http://127.0.0.1:8094/guides/"
+      }
+    },
+    {
+      "slug": "profiles",
+      "title": "Company profiles (sample)",
+      "root": "companies",
+      "home": "Companies",
+      "untrusted": true,
+      "brand": {
+        "name": "Sample Hub",
+        "color": "#1d4ed8"
+      },
+      "access": {
+        "secret": "demo-only-viewer-secret-not-for-real-use",
+        "rules": [
+          {
+            "path": "{company}/Members",
+            "allow": [
+              "signed-in"
+            ]
+          },
+          {
+            "path": "{company}/Private",
+            "allow": [
+              "company:{company}",
+              "staff"
+            ]
+          }
+        ]
+      },
+      "embed": {
+        "files": true,
+        "fields": [
+          "name_ar",
+          "sector",
+          "logo",
+          "founded",
+          "address",
+          "phone",
+          "email",
+          "website",
+          "certifications",
+          "year",
+          "client",
+          "capacity",
+          "valid"
+        ],
+        "publicBase": "http://127.0.0.1:8094/companies/"
+      }
     }
   ],
   "edit": {
-    "users": { "demo": "demo" },
-    "allowFrom": ["127.0.0.1", "::1"],
+    "users": {
+      "demo": "demo"
+    },
+    "allowFrom": [
+      "127.0.0.1",
+      "::1"
+    ],
     "secret": "demo-only-not-for-real-use"
+  },
+  "embed": {
+    "origins": [
+      "http://127.0.0.1:8094",
+      "http://localhost:8094"
+    ]
   }
 }

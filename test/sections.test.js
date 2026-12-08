@@ -97,7 +97,7 @@ test('hidden notes stay out of the tree and the counts', () => {
 // Same shape as server.test.js: spawn the real server on the scratch vault.
 // Site "s" has generated folder pages; site "n" has them turned off.
 
-const PORT = 18300 + Math.floor(Math.random() * 400);
+const PORT = 38000 + Math.floor(Math.random() * 400);
 let proc;
 const get = (p) => fetch(`http://127.0.0.1:${PORT}${p}`, { redirect: 'manual' });
 

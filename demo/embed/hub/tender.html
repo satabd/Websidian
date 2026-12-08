@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>{{head}}<title>Crane hire for a plant shutdown · Sample Hub</title>
+<meta name="description" content="Sample tender: crane hire for a 12-day plant shutdown."></head>
+<body>{{top}}
+<main>
+  <!-- This page is the site's own. Only the parts below come from the vaults: one for guides, one for companies. -->
+  <websidian-vault id="guides" src="/_vault/fieldguides/" headless route-base="/guides/"></websidian-vault>
+  <websidian-vault id="cos" src="/_vault/profiles/" headless route-base="/companies/"></websidian-vault>
+  <div class="two">
+    <div class="stack">
+      <section class="card"><span class="chip">Sample tender</span><h1>Crane hire for a plant shutdown</h1>
+        <p class="lead">Example Petroleum needs two mobile cranes with crews for 12 days. This text belongs to the site, not to Websidian.</p></section>
+      <section class="card"><h2>Documents to prepare</h2>
+        <websidian-note id="prep" class="fill" for="guides" path="03 Doing business/Supplier prequalification" section="Documents to have ready" hide-title optional></websidian-note></section>
+    </div>
+    <aside class="stack">
+      <section class="card"><h2>Companies that offer this</h2>
+        <websidian-list id="match" class="fill" for="cos" folder="" show="folders" where="sector=Lifting"><template><p><strong><a href="{url}">{title}</a></strong><br><span class="small">{description}</span></p></template></websidian-list></section>
+      <section class="card"><h2>What does “prequalification” mean?</h2>
+        <websidian-note id="term" class="fill" for="guides" path="Glossary" section="Prequalification" hide-title optional></websidian-note></section>
+    </aside>
+  </div>
+</main>
+</body></html>

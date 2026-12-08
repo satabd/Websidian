@@ -1,7 +1,7 @@
 ---
 title: Hermes plugin
 tags: [websidian, guide, agents, hermes]
-updated: 2026-09-23
+updated: 2026-10-18
 order: 13
 description: Let an agent read and write the vault, safely
 ---
@@ -181,6 +181,7 @@ dashboard:
   app_dir: /root/.hermes/plugin-data/websidian/app
   node: node
   public_base: http://localhost:9119
+  # chat_base: https://hermes.example.com   # the same dashboard as seen from Telegram, Discord, ...
 ```
 
 **Checked in the browser:** sidebar entry; vault renders in the frame with the untrusted flag and CSP nonce; the memory deep link opens Live Preview signed in as `hermes` with the protected-file banner; skills search and graph (1,023 nodes); no console errors.
@@ -256,6 +257,7 @@ plugins:
 - **The agent's own instruction writers go through the same gate.** `memory` (add / replace / remove, single or in an `operations` batch) is treated as a write to `<hermes home>/memories/MEMORY.md` or `USER.md`, and `skill_manage` (`create`, `edit`, `patch`, `write_file`, `delete`, `remove_file`) as a write to `<hermes home>/skills/[<category>/]<name>/SKILL.md` and the files of that folder: same `protect_mode` (`approve` asks you, `block` refuses). The text they write is checked for active HTML too, and that check **blocks** even in `approve` mode — approving an entry would not make a script in it safe. Read-only actions (memory read/search, `skills_list`, `skill_view`) and argument shapes the guard does not recognise pass straight through.
 - **Links after writes**: records notes written in the turn and appends *Notes updated:* with **view** · **edit** links.
 - Tool `websidian_links`; command **`/brain [query]`** lists the 10 most recent notes; skill `websidian:websidian` plus a system-prompt section.
+- **Links that open where you are.** A `localhost` link opens nothing on a phone, so in a messaging chat (Telegram, Discord, Slack, WhatsApp, …) `/brain` and the *Notes updated* footer move `dashboard.public_base` links onto **`dashboard.chat_base`**, the dashboard's address as that chat reaches it. Without `chat_base` they list the note names and say how to fix it, instead of a link that fails. In the CLI, TUI and Desktop links stay as they are, and a `public_base` that is not `localhost` is used everywhere. `/brain` learns the chat from Hermes (the calling session's `platform`, passed to plugin commands since Hermes `main` of 2026-10, after v0.22.2); an older Hermes calls it without one, which reads as a local session.
 
 ## Without the Python plugin
 Use the shell hook `python guard.py --stdin`. Shell hooks cannot ask for approval, so `approve` becomes `block`.

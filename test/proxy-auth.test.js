@@ -13,7 +13,7 @@ const { resolveConfig } = require('../src/editor');
 
 const BASE = '/api/plugins/websidian/w';
 const SECRET = 'proxy-secret-0123456789-abcdefghijklmnop';
-const PORT0 = 24080 + Math.floor(Math.random() * 900);
+const PORT0 = 37500 + Math.floor(Math.random() * 400);
 let tmp;
 const servers = {};
 

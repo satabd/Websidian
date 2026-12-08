@@ -154,5 +154,103 @@ class RegisterTests(unittest.TestCase):
                 os.environ["WEBSIDIAN_VAULTS"] = old
 
 
+class ChatLinkTests(unittest.TestCase):
+    """Links sent to a messaging chat must open there: a localhost dashboard address does not on a phone."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="websidian-chat-")
+        self.vault = os.path.join(self.tmp, "vault")
+        os.makedirs(self.vault)
+        with open(os.path.join(self.vault, "Alpha.md"), "w") as fh:
+            fh.write("a")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def plugin(self, **dashboard):
+        ctx = FakeCtx({"vaults": [{"path": self.vault, "slug": "brain"}], "link_style": "dashboard",
+                       "dashboard": {"public_base": "http://localhost:9119", **dashboard}})
+        websidian.register(ctx)
+        return ctx
+
+    def test_brain_on_the_machine_keeps_localhost(self):
+        brain = self.plugin().commands["brain"]["handler"]
+        for listing in (brain(""), brain("", platform="cli"), brain("", platform="tui", session_id="s")):
+            self.assertIn("http://localhost:9119/websidian?site=brain&note=Alpha", listing)
+            self.assertNotIn("chat_base", listing)
+
+    def test_brain_in_a_chat_without_chat_base_says_why(self):
+        listing = self.plugin().commands["brain"]["handler"]("", platform="telegram", session_id="s", source=None)
+        self.assertNotIn("localhost:9119/websidian", listing)
+        self.assertIn("- Alpha", listing)
+        self.assertIn("will not open from telegram", listing)
+        self.assertIn("dashboard.chat_base", listing)
+        self.assertNotIn(self.vault, listing)  # no server path instead of the link
+
+    def test_brain_in_a_chat_uses_chat_base(self):
+        ctx = self.plugin(chat_base="https://hermes.example.com/")
+        listing = ctx.commands["brain"]["handler"]("alp", platform="discord")
+        self.assertIn("https://hermes.example.com/websidian?site=brain&note=Alpha", listing)
+        self.assertNotIn("localhost", listing)
+
+    def test_public_base_already_reachable(self):
+        ctx = FakeCtx({"vaults": [{"path": self.vault, "slug": "brain"}], "link_style": "dashboard",
+                       "dashboard": {"public_base": "https://hermes.example.com"}})
+        websidian.register(ctx)
+        listing = ctx.commands["brain"]["handler"]("", platform="whatsapp")
+        self.assertIn("https://hermes.example.com/websidian?site=brain&note=Alpha", listing)
+        self.assertNotIn("chat_base", listing)
+
+    def test_reply_footer_follows_the_platform(self):
+        ctx = self.plugin(chat_base="https://hermes.example.com")
+        path = os.path.join(self.vault, "Alpha.md")
+        post, transform = ctx.hooks["post_tool_call"][0], ctx.hooks["transform_llm_output"][0]
+        post(tool_name="write_file", args={"path": path, "content": "x"}, result="{}", task_id="t", session_id="s1", status="ok")
+        text = transform(response_text="Done.", session_id="s1", platform="telegram")
+        self.assertIn("https://hermes.example.com/websidian?site=brain&note=Alpha", text)
+        self.assertNotIn("localhost", text)
+        post(tool_name="write_file", args={"path": path, "content": "y"}, result="{}", task_id="t", session_id="s2", status="ok")
+        self.assertIn("http://localhost:9119/websidian?site=brain&note=Alpha",
+                      transform(response_text="Done.", session_id="s2", platform="cli"))
+
+    def test_reply_footer_in_a_chat_without_chat_base(self):
+        ctx = self.plugin()
+        post, transform = ctx.hooks["post_tool_call"][0], ctx.hooks["transform_llm_output"][0]
+        post(tool_name="write_file", args={"path": os.path.join(self.vault, "Alpha.md"), "content": "x"}, result="{}",
+             task_id="t", session_id="s1", status="ok")
+        text = transform(response_text="Done.", session_id="s1", platform="slack")
+        self.assertIn("Alpha.md (a localhost link, which will not open from this chat)", text)
+        self.assertIn("dashboard.chat_base", text)
+        self.assertNotIn("http://localhost", text)
+
+    def test_hermes_dispatch_passes_the_platform(self):
+        """Hermes's own call boundary (hermes_cli.plugin_command_dispatch): a handler gets the context it declares."""
+        import inspect
+        handler = self.plugin().commands["brain"]["handler"]
+        params = inspect.signature(handler).parameters
+        self.assertIn("platform", params)
+        self.assertTrue(any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()))
+
+
+class ChatUrlTests(unittest.TestCase):
+    def test_chat_url(self):
+        links = importlib.import_module(websidian.__name__ + ".links")
+        self.assertEqual(links.chat_url("https://x.example/a", "http://localhost:9119"), "https://x.example/a")
+        self.assertEqual(links.chat_url("http://127.0.0.1:9119/websidian?site=b", "http://127.0.0.1:9119", "https://h.example"),
+                         "https://h.example/websidian?site=b")
+        self.assertEqual(links.chat_url("http://localhost:8095/b/", "http://localhost:9119", "https://h.example"), "")
+        self.assertEqual(links.chat_url("http://localhost:91190/x", "http://localhost:9119", "https://h.example"), "")
+        self.assertTrue(links.is_chat_platform("telegram"))
+        self.assertTrue(links.is_chat_platform("irc"))
+        for local in (None, "", "cli", "local", "tui", "desktop", "api_server"):
+            self.assertFalse(links.is_chat_platform(local))
+
+    def test_chat_base_setting(self):
+        sites = importlib.import_module(websidian.__name__ + ".sites")
+        self.assertEqual(sites.dashboard_settings({"chat_base": "https://h.example/"})["chat_base"], "https://h.example")
+        self.assertEqual(sites.dashboard_settings({"chat_base": "javascript:alert(1)"})["chat_base"], "")
+        self.assertEqual(sites.dashboard_settings(None)["chat_base"], "")
+
+
 if __name__ == "__main__":
     unittest.main()
