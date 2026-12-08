@@ -49,9 +49,9 @@
       }
     },
     {
-      "slug": "rumaila",
-      "title": "RumailaHub Guides (sample)",
-      "root": "rumaila",
+      "slug": "fieldguides",
+      "title": "Field Guides (sample)",
+      "root": "fieldguides",
       "home": "Guides",
       "folderNames": {
         "01 Oil fields": "Oil fields",
@@ -60,7 +60,7 @@
         "04 Health & safety": "Health & safety"
       },
       "brand": {
-        "name": "RumailaHub Guides",
+        "name": "Field Guides",
         "color": "#1d4ed8"
       },
       "embed": {

@@ -1,5 +1,5 @@
 'use strict';
-// A company site (in the style of rumailahub.com) whose pages are enriched with two vaults, on its own sign-in:
+// An invented company site whose pages are enriched with two vaults, on its own sign-in:
 //
 //   /companies/               the directory: one card per company folder
 //   /companies/palm-lifting/  a company profile: every section comes from that company's folder
@@ -41,7 +41,7 @@ const profiles = connect({
     return u && { user: u.id, groups: [...(u.company ? ['company:' + u.company] : []), ...(u.staff ? ['staff'] : [])] };
   },
 });
-const guides = connect({ server: 'http://127.0.0.1:8093/', site: 'rumaila', base: '/guides/' });   // public: no readers to tell apart
+const guides = connect({ server: 'http://127.0.0.1:8093/', site: 'fieldguides', base: '/guides/' });   // public: no readers to tell apart
 
 // ---- pages ----------------------------------------------------------------------------------------------
 function layout(name, req, values = {}) {

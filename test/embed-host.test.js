@@ -311,7 +311,7 @@ test('works with require, with import, and in an ES module project', () => {
 });
 
 test('works inside a server bundled as ES modules, where require() throws (esbuild, Vite SSR)', { skip: typeof process.getBuiltinModule !== 'function' && 'needs Node 20.16 or 22.3' }, () => {
-  // What esbuild puts in place of require() in an ESM bundle: found in RumailaHub's production build (2026-12-07).
+  // What esbuild puts in place of require() in an ESM bundle: found in a real app's production build (2026-12-07).
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wsd-bundle-'));
   try {
     fs.writeFileSync(path.join(dir, 'app.mjs'), `import fs from 'node:fs'; import http from 'node:http';

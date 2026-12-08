@@ -10,6 +10,14 @@ description: What changed each session, newest first
 
 Newest first. One entry per working session: what changed, what was learned, what is next.
 
+## 2026-12-08 — no details of other projects before the repo goes public
+The repo is public, so the PR was checked before merging.
+
+- **Secrets:** no passwords, keys or tokens. The only values are test values and a demo secret labelled "not for real use".
+- **Other projects:** the PR named a private app, its branch, file paths and test counts, and recorded what its live site showed when signed in as its owner. These are removed. The pilot is now "a private React and Express app", and its lessons stay.
+- **The mockup is now an invented site:** the mockup page is `demo/embed/fieldhub.html` ("FieldHub", teal instead of amber), and its vault is `demo/fieldguides`. Its field note is the invented "North Ridge field". Five screenshots were taken again.
+- **Learned:** the earlier commits of the branch were already pushed to the public repo. Removing text in a new commit doesn't remove it from those commits.
+
 ## 2026-12-08 — a clean stop, and private server counters
 The two gaps from the health check below are fixed.
 
@@ -27,29 +35,29 @@ No code changed. Checked on the code of commit `793fb78`.
   - Profiles as data: 3,319/s. Photos: 3,696/s. Signed-in companies: 2,099/s. Edits: 4 files checked, no full comparison.
   - Pages while 10 people search: 278/s with search on the main thread, 3,251/s with the worker.
   - These are lower than the run of 2026-12-01 (Node 25.1.0). Single runs on a laptop vary, so this is not proof of a slowdown. Run both versions on one Node to compare.
-- **RumailaHub pilot pages** (development mode, 10 at once): note page 885/s, sitemap 553/s, files API 337/s, profile 116/s. A missing profile is just as slow (126/s), so the profile's time is RumailaHub's own page, not Websidian. Websidian adds about 3 ms to a profile.
+- **Pilot pages in a private app** (development mode, 10 at once): note page 885/s, sitemap 553/s, files API 337/s, profile 116/s. A missing profile is just as slow (126/s), so the profile's time is the app's own page, not Websidian. Websidian adds about 3 ms to a profile.
 - **Found:**
   - The Dockerfile runs `node` as the container's first process without a handler for `SIGTERM`. `docker stop` waits 10 s and then kills it (exit code 137). Requests in progress are cut.
   - `/_stats` and `/_health` are open to anyone who can reach Websidian. They show site names, note counts and cache counters, not note text.
 - **Not checked:** `npm audit` (it needs the registry), Linux speed, a real server, memory over days.
 
-## 2026-12-07 — a pilot in the real RumailaHub app
-The ask: is Websidian ready for search engines, does it fit into real sites easily, and how would RumailaHub's public pages use it?
+## 2026-12-07 — a pilot in a real app
+The ask: is Websidian ready for search engines, does it fit into real sites easily, and how would a real app's public pages use it?
 
-- **The pilot** is a local branch of RumailaHub, `pilot/websidian-company-profiles` (not pushed). It is off unless `WEBSIDIAN_SERVER` is set. A listed company can have a folder in a Websidian site, named by its slug:
-  - The profile page's first HTML carries the folder's main note, projects and photos. RumailaHub keeps its own title, canonical link and JSON-LD.
+- **The pilot** is in a private React and Express app, and isn't public. It is off unless a setting names the Websidian server. A listed company can have a folder in a Websidian site, named by its slug:
+  - The profile page's first HTML carries the folder's main note, projects and photos. The app keeps its own title, canonical link and JSON-LD.
   - The React profile shows the same HTML in a "From the company's files" section.
-  - `/company-files/<slug>/<note>` is a server-rendered page for each note. `/company-files/sitemap.xml` lists these pages, and `robots.txt` names that sitemap.
-  - Images and files go through RumailaHub's `/_vault/` gateway, so Websidian stays on the internal network.
-- **Found in the pilot:** Websidian serves every folder in the site, but RumailaHub must decide which companies are public. The pilot lets through only folders of listed companies. Pending, rejected and hidden companies, the list of all folders, and search across folders return 404.
-- **Fixed in Websidian:** the helper crashed in a server bundled as ES modules (esbuild, as RumailaHub's `npm run build` does): `Dynamic require of "fs" is not supported`. It now loads Node's own modules with `process.getBuiltinModule` when that exists. There's a new test in `test/embed-host.test.js`. It failed with the old code.
+  - Each note has its own server-rendered page. A sitemap lists these pages, and `robots.txt` names it.
+  - Images and files go through the app's `/_vault/` gateway, so Websidian stays on the internal network.
+- **Found in the pilot:** Websidian serves every folder in the site, but the app must decide which companies are public. The pilot lets through only folders of listed companies. Pending, rejected and hidden companies, the list of all folders, and search across folders return 404.
+- **Fixed in Websidian:** the helper crashed in a server bundled as ES modules (esbuild, as the app's build does): `Dynamic require of "fs" is not supported`. It now loads Node's own modules with `process.getBuiltinModule` when that exists. There's a new test in `test/embed-host.test.js`. It failed with the old code.
 - **Tested:**
   - 23 checks of what a crawler sees on a throwaway database with one invented company. When the company was unlisted, 4 more checks passed. Removing the folder guard made 3 checks fail.
   - The production build serves the same pages.
-  - RumailaHub's `tsc` passed, along with 229 SEO and companies tests and 133 client tests for the profile page.
+  - The app's own type check and tests passed.
   - The profile was checked in a browser, with photos loading and no console errors.
   - Websidian's full suite had 468 passes, 1 skip and 0 failures, on Windows with Node 25.1.0.
-- **Not tested:** a signed-in member, the Arabic page, a real company, the real server, or the look against RumailaHub's design. Note pages served by the helper alone show Mermaid diagrams as code.
+- **Not tested:** a signed-in member, the Arabic page, a real company, the real server, or the look against the app's design. Note pages served by the helper alone show Mermaid diagrams as code.
 
 ## 2026-12-01 — everything left open after the watchdog
 
@@ -109,7 +117,7 @@ The ask: is Websidian ready for search engines, does it fit into real sites easi
 
 ## 2026-11-29 (load test) — do Markdown files slow a busy site down?
 
-- **Asked for:** whether Markdown files become slow or use too many resources on a busy site with many companies and topics, such as RumailaHub.
+- **Asked for:** whether Markdown files become slow or use too many resources on a busy site with many companies and topics, such as a company directory.
 - **Measured** 100, 1,000 and 5,000 companies from temporary files. No code was changed. These were the "before" numbers; the main 1,000 and 5,000 results are in [[Known issues#Performance on large sites]].
 - **Learned:**
   - **Corrected later that day:** the load test opened only company main pages. Ordinary notes are much slower because of the previous/next links and, on Websidian's own site, the full menu ([[Known issues#Performance on large sites]]). Building the word index is only about 0.4 s of the first search; much of the rest is the disk copies. Lesson: test every kind of page, and time each step before naming a cause.
@@ -150,8 +158,7 @@ The ask: is Websidian ready for search engines, does it fit into real sites easi
 
 ## 2026-11-29 — page parts and page security: company profiles from folders
 
-- **Asked for:** vaults that can fill pages and parts of pages, with SEO, following the page's own security, using rumailahub.com as the example.
-- **Looked at rumailahub.com** (read only, signed in as its owner; nothing was changed). The newest company's projects, fleet and documents are empty, and a company page arrives with about 8 words of text. The page-by-page table is in [[Page parts and page security#Where it could help on rumailahub.com]].
+- **Asked for:** vaults that can fill pages and parts of pages, with SEO, following the page's own security, with a company directory as the example.
 - **Page security** (`src/access.js`): `access` rules per folder, a reader identity the host proves with a secret, and a filtered view of the vault for each group set. Identity gives reading rights only, never the editor. Bad rules stop the server. `access:` in frontmatter can only narrow.
 - **Host side:** `connect()` in `integrations/ssr/websidian-ssr.cjs` adds `gateway`, `pages` and `enrich`. Cached answers are kept per group set, a refused answer isn't reused, and "not found" is never kept.
 - **Page parts:** `websidian-list`, `websidian-files`, `headless`, `./` paths, `optional`, `as="link"`. All are filled on the server too. `schema: Organization` and similar add structured data.
@@ -170,8 +177,8 @@ The ask: is Websidian ready for search engines, does it fit into real sites easi
 - **Learned:**
   - The raw HTML showed all the company cards, but the browser showed only one. Check both.
   - The first tests passed with the graph reset removed. Break a protection to see whether it is tested.
-- **Not done:** nothing is installed on a live site. The speed and memory with many companies haven't been measured. RumailaHub's backend and sign-in haven't been inspected.
-- **Next:** decide how RumailaHub's sign-in reaches the gateway, then try one real company with its permission. Also 14m–14q in the [[Improvements backlog]].
+- **Not done:** nothing is installed on a live site. The speed and memory with many companies haven't been measured.
+- **Next:** decide how a real site's sign-in reaches the gateway, then try one real company with its permission. Also 14m–14q in the [[Improvements backlog]].
 
 ## 2026-11-18 (evening) — search engines can read embedded vaults
 
@@ -180,7 +187,7 @@ The ask: is Websidian ready for search engines, does it fit into real sites easi
 - **`_embed/prerender?path=…`**: the page as the host shows it, with article links rewritten to host URLs (attachments stay on Websidian), `<head>` tags (canonical, description, Open Graph, `hreflang`, JSON-LD `Article` + `BreadcrumbList`, `noindex`), the page JSON for the kit, and the crumbs, cards, headings, backlinks and prev/next.
 - **`integrations/ssr/websidian-ssr.cjs`**: an Express/node:http middleware for the host. It fills the host's own template: article, head, `<title>` from `set-title`, `<html lang dir>`, breadcrumbs, TOC, backlinks, pager, `follow` cards and text fields. It also proxies `sitemap.xml`, returns a 404 with `noindex`, caches each answer for 15 s with ETag revalidation, and keeps serving the last good answer if Websidian goes down.
 - **Kit:** `<websidian-vault>` adopts a server-rendered `<article data-wsd-ssr>` and its JSON, so the first page needs no request of its own.
-- **Demo:** `http://127.0.0.1:8094/guides/…` is the RumailaHub mockup rendered on the server, with path routing.
+- **Demo:** `http://127.0.0.1:8094/guides/…` is the FieldHub mockup rendered on the server, with path routing.
 - **Checked:**
   - Playwright with JavaScript off: full guide, TOC, related guides, cards, Arabic page in RTL, 404.
   - With JavaScript on: only `site.json` is fetched on load; breadcrumbs, Back and EN ⇄ ع work.
@@ -190,12 +197,12 @@ The ask: is Websidian ready for search engines, does it fit into real sites easi
   - Before the script runs, kit text inside links takes the host's link colour.
 - **Next:** rendering for static hosts (14g), the navigation tree on the server (14k), PHP, Python and Next.js helpers (14l) — [[Improvements backlog]].
 
-## 2026-11-18 (later) — the embed kit on an existing site: RumailaHub mockup
+## 2026-11-18 (later) — the embed kit on an existing site: FieldHub mockup
 
-- Looked at rumailahub.com (a bilingual oil-and-gas community, a React single-page app with Guides, Glossary, HSE learning and Training) and built `demo/embed/rumailahub.html` in its look, with a sample vault `demo/rumaila` (four categories, an English/Arabic guide pair) — [[Embedding in your website#Worked example an existing site (RumailaHub)]].
+- Built a bilingual oil-and-gas community site as a single-page app with Guides, Glossary, HSE learning and Training (now `demo/embed/fieldhub.html`, an invented site), with a sample vault (now `demo/fieldguides`: four categories, an English/Arabic guide pair) — [[Embedding in your website#Worked example an existing site (FieldHub)]].
 - **Kit fixes found on a real design:** a host's global `a { color }` turned card and tree text into link colour, so the script now records the host's text colour as `--wsd-ink` and the kit colours text inside its links itself; theme switches on `<html>`/`<body>` attributes or the system setting refresh the kit on their own (diagrams only redraw when light/dark actually flips); `<websidian-cards follow>` on a folder note now lists that folder; a card grid never exceeds its container (`min(card-min, 100%)`).
 - Checked in a browser: categories, a guide with *Last checked* from `embed.fields`, EN ⇄ ع to the translated guide with the page right-to-left, wiki theme switch without `refresh()`, all eight demo pages at 390 px. `test/embed.test.js` and the docs link check pass.
-- Not verified: anything on the live rumailahub.com — the snippet for its React app is a proposal.
+- Not verified: a live site. The snippet for a React app is a proposal.
 
 ## 2026-11-18 — the embed kit: a vault as the content of any web page
 

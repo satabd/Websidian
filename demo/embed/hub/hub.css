@@ -1,4 +1,4 @@
-/* The sample site's own look (measured from rumailahub.com for the earlier mockup: Inter, #101828 on #F0F5FA, amber #FFAD00). */
+/* The sample site's own look (Inter, dark ink on a pale page, an amber brand colour). */
 :root { --ink: #101828; --soft: #475467; --line: #e4e7ec; --page: #f0f5fa; --amber: #ffad00; --blue: #1d4ed8;
   --wsd-accent: var(--blue); --wsd-fg: var(--ink); --wsd-line: var(--line); --wsd-radius: 10px; }
 * { box-sizing: border-box; }

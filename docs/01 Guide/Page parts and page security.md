@@ -1,7 +1,7 @@
 ---
 title: Page parts and page security
 tags: [websidian, guide, embed, security]
-updated: 2026-12-01
+updated: 2026-12-08
 order: 12
 description: Fill parts of any web page from a vault (a company profile is one folder), and let them follow that site's own sign-in
 ---
@@ -211,25 +211,17 @@ schema: Organization      # or LocalBusiness, Person, Course
 
 It uses the note's title and description, plus `logo`, `phone`, `email`, `address`, `founded` and `website` (`role` for a person, `provider` for a course). Only keys listed in `embed.fields` are used. For `hreflang`, both language versions must name each other in `translations:`. Add `noindex: true` to small notes that only feed a list, such as one crane. `enrich()` adds text to your page but leaves your SEO tags to you.
 
-## Where it could help on rumailahub.com
+## What belongs in a vault, and what stays in the database
 
-Looked at on 2026-11-29, read only and signed in as the site's owner. Nothing was changed. It is a single-page app behind nginx. A company page arrived with its title and company data for search engines, but only about 8 words of text.
-
-| Page | Today | With a vault | Fit |
-|---|---|---|---|
-| **Company profile** | Nine sections filled from dashboard forms. On the newest company, projects, fleet and documents are empty | One folder per company: the demo above | ★★★ Start here |
-| **Guides and glossary** | Text pages | The reader from the earlier mockup, with each term usable on any page | ★★★ |
-| **Tender page** | The notice and its requirements | Keep the tender itself. Add *documents to prepare*, the meaning of terms, and matching companies (demo: `/tender`) | ★★★ |
-| **HSE learning and training** | Slides and course listings | Course notes, lesson order, checklists ([[Embedding in your website#Six scenarios]]) | ★★ |
-| **Company workspace** | Dashboard | Private notes and documents for that company (demo: `/workspace`) | ★★ |
-| **Equipment page** | Registry entries with certificates | Add manuals, photos and inspection guidance. Keep certificate status in the database | ★★ |
-| **People, communities** | Profiles | Community guides and rules | ★ |
-| **Verified badge, quote requests, certificate status, tender dates** | Database | **Keep in the database.** The site has to vouch for these facts, and a company must not be able to edit them in a file | — |
+| Content | Where |
+|---|---|
+| Company profile text, projects, photos, manuals | A folder per company in the vault |
+| Guides and a glossary | The vault, with each term usable on any page |
+| A tender's *documents to prepare* and the meaning of its terms | The vault, next to the tender itself (demo: `/tender`) |
+| Verified badges, quote requests, certificate status, tender dates | **The site's database.** The site has to vouch for these facts, and a company must not be able to edit them in a file |
 
 > [!important] What companies write is not what the site has checked
 > A folder is content the company provides. Don't show a *Verified* badge, a certificate's status or "reviewed by" from frontmatter. Take those from the site's own records.
-
-To use it there, the site needs a small Node service for `/companies/*` and `/_vault/*` that can read its sign-in. Its current backend was not inspected, so how that service would read a session is still an open question.
 
 ## Limits
 

@@ -21,16 +21,16 @@ if (!process.env.WEBSIDIAN_EMBED_ONLY) {
   require('../../src/server.js');
 }
 
-// /guides/… : the RumailaHub mockup with server-side rendering (integrations/ssr). Each guide has a real URL
-// with its text, title and SEO tags in the HTML, as a search engine sees it. rumailahub.html stays the
+// /guides/… : the FieldHub mockup with server-side rendering (integrations/ssr). Each guide has a real URL
+// with its text, title and SEO tags in the HTML, as a search engine sees it. fieldhub.html stays the
 // script-only version; this route serves the same page with path routing instead of #/ links.
 const { middleware: websidianSsr } = require('../../integrations/ssr/websidian-ssr.cjs');
-const guidesTemplate = () => fs.readFileSync(path.join(ROOT, 'rumailahub.html'), 'utf8')
+const guidesTemplate = () => fs.readFileSync(path.join(ROOT, 'fieldhub.html'), 'utf8')
   .replace('<websidian-vault id="guides"', '<websidian-vault id="guides" routing="path" route-base="/guides/"')
   .replace(/href="#\//g, 'href="/guides/')
   .replace('src="switcher.js"', 'src="/switcher.js"');
 const guides = websidianSsr({
-  src: 'http://127.0.0.1:8093/rumaila/',
+  src: 'http://127.0.0.1:8093/fieldguides/',
   base: '/guides/',
   template: () => guidesTemplate(),
   // The host fills its own hero and picks its layout from the page, as its script does after load.

@@ -1,7 +1,7 @@
 ---
 title: Embedding in your website
 tags: [websidian, guide, embed]
-updated: 2026-11-29
+updated: 2026-12-08
 order: 11
 description: A vault as the content of any web page — your header, hero, columns and footer around it — or a note in an iframe
 ---
@@ -66,9 +66,9 @@ Two files and one tag. Everything else on the page is yours.
 ![[embed-one-tag.jpg]]
 ![[embed-landing.jpg|600]]
 
-### Worked example: an existing site (RumailaHub)
+### Worked example: an existing site (FieldHub)
 
-`demo/embed/rumailahub.html` copies the chrome of [rumailahub.com](https://rumailahub.com) — a bilingual oil-and-gas community site built as a single-page app — and fills its *Guides* section from a sample vault, `demo/rumaila` (the text is illustrative, not the site's). It is a local mockup, not affiliated with the site.
+`demo/embed/fieldhub.html` is an invented bilingual oil-and-gas community site, FieldHub, built as a single-page app. Its *Guides* section is filled from a sample vault, `demo/fieldguides`. The text is illustrative.
 
 | On the site today | Made of |
 |---|---|
@@ -78,13 +78,13 @@ Two files and one tag. Everything else on the page is yours.
 | EN / ع switch | `translations:` in frontmatter; the host calls `Websidian.get('guides').go(t.path)` and flips `dir` |
 | Search box, glossary button, "Join community" box | Search part; a link to `#/Glossary`; the host's own HTML |
 
-![[embed-rumailahub-home.jpg]]
-![[embed-rumailahub-guide.jpg]]
-![[embed-rumailahub-arabic.jpg]]
+![[embed-fieldhub-home.jpg]]
+![[embed-fieldhub-guide.jpg]]
+![[embed-fieldhub-arabic.jpg]]
 
-In the real app (Vite + React) it would be three steps:
+In a real app (Vite + React) it would be three steps:
 
-1. **Serve the vault** next to the site — e.g. `docs.rumailahub.com`, or `/kb` on the same server with `basePath` — with `"embed": { "origins": ["https://rumailahub.com"], "fields": ["checked"] }`.
+1. **Serve the vault** next to the site — e.g. `docs.example.com`, or `/kb` on the same server with `basePath` — with `"embed": { "origins": ["https://www.example.com"], "fields": ["checked"] }`.
 2. **Load the kit** in the app's `index.html` (the two lines at the top of this note).
 3. **Render it in the route** that owns `/guides/*`, so guide URLs stay real paths:
 
@@ -99,8 +99,8 @@ export default function GuidesPage() {
   return (<>
     <GuidesHero title={title} />                             {/* the app's own header, hero, chips */}
     <websidian-nav for="guides" mode="tabs" home-label="All" />
-    <websidian-vault ref={ref} id="guides" src="https://docs.rumailahub.com/guides/"
-      routing="path" route-base="/guides/" hide-title="" set-title="{title} · RumailaHub" />
+    <websidian-vault ref={ref} id="guides" src="https://docs.example.com/guides/"
+      routing="path" route-base="/guides/" hide-title="" set-title="{title} · FieldHub" />
   </>);
 }
 ```
@@ -214,7 +214,7 @@ The data behind it is JSON endpoints — `_embed/site.json`, `_embed/page?path=�
 The kit draws notes in the browser. A reader never notices, but a search engine reading the first HTML finds an empty box where the guide should be. Server-side rendering puts the guide into that first HTML, so Google indexes the host page with its text, title and description.
 
 ![[embed-ssr-nojs.jpg]]
-*The RumailaHub mockup with JavaScript turned off: the guide, its breadcrumbs, table of contents and related guides are all in the HTML.*
+*The FieldHub mockup with JavaScript turned off: the guide, its breadcrumbs, table of contents and related guides are all in the HTML.*
 
 **1. Tell Websidian where the vault lives on the host site** (per site):
 
@@ -264,7 +264,7 @@ Sitemap: https://www.example.com/guides/sitemap.xml
 When the script loads, the kit **keeps the server's article and takes its data**, so the first page costs no second request. From there it navigates in the browser as usual.
 
 > [!tip] Your own hero and layout
-> `transform: (html, page, req) => html` lets the host fill its own parts from `page` (title, description, kind, language), the same way its script does after `websidian:navigate`. The demo uses it for RumailaHub's hero title and its card or article layout: `demo/embed/serve.js`.
+> `transform: (html, page, req) => html` lets the host fill its own parts from `page` (title, description, kind, language), the same way its script does after `websidian:navigate`. The demo uses it for FieldHub's hero title and its card or article layout: `demo/embed/serve.js`.
 
 Other servers (PHP, Python, Next.js) can call `_embed/prerender` directly. The JSON has `head`, `body` (article plus a `<script type="application/json" data-wsd-page>` for the kit), `title`, `description`, `lang`, `dir`, `crumbs`, `cards`, `headings`, `backlinks`, `prev`, `next` and `translations`, all with host URLs. In Next.js (not tested), fetch it in the page's server code. `generateMetadata` takes an object, not HTML, so build it from `title`, `description`, `url` and `translations`. If `head` contains `noindex`, set that too; the image and JSON-LD are only in `head`. Answers carry an ETag; the helper keeps each answer 15 s, revalidates it, and keeps serving the last good one if Websidian stops answering. After a failed connection or a timeout, it waits 5 s before asking again, so visitors don't all wait for it. "Not found" and refused answers are never kept.
 

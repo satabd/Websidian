@@ -1,7 +1,7 @@
 ---
 title: Fitting into any site
 tags: [websidian, guide, embed, themes]
-updated: 2026-12-07
+updated: 2026-12-08
 order: 13
 description: Themes that follow the main site, and how to set up the embed kit on each kind of site, with the mistakes to avoid
 ---
@@ -31,16 +31,16 @@ The checks above ran in Chrome only. On 2026-12-01, the 22 large-site and keyboa
 > [!success] Bundled servers (2026-12-07)
 > The helper now works in a server bundled as ES modules (esbuild, Vite SSR) on Node 20.16, 22.3 and newer. Older copies crash there.
 
-## A real app: the RumailaHub pilot
+## A real app: a private pilot
 
-On 2026-12-07 the kit's server side was added to RumailaHub's real code (React and Express, bundled by esbuild). It is a local branch, `pilot/websidian-company-profiles`, not reviewed and not deployed.
+On 2026-12-07 the kit's server side was tried in a private React and Express app, bundled by esbuild. The pilot isn't public, reviewed or deployed.
 
 | What | How |
 |---|---|
-| Profile page | Its first HTML carries the company folder's main note, projects and photos (`enrich`). RumailaHub keeps its own title, canonical link and JSON-LD |
-| React app | The same HTML from `GET /api/companies/:publicId/files` in a "From the company's files" section |
-| One page per note | `/company-files/<slug>/<note>` (`pages()`), with title, description, canonical and Open Graph tags. Its company breadcrumb links to the profile |
-| Sitemap | `/company-files/sitemap.xml`, named in `robots.txt` |
+| Profile page | Its first HTML carries the company folder's main note, projects and photos (`enrich`). The app keeps its own title, canonical link and JSON-LD |
+| React app | The same HTML from a JSON endpoint, in a section of the profile |
+| One page per note | Its own URL (`pages()`), with title, description, canonical and Open Graph tags. Its company breadcrumb links to the profile |
+| Sitemap | A sitemap of those pages, named in `robots.txt` |
 | Images and files | Through `/_vault/` (`gateway`), as the visitor. Websidian stays on the internal network |
 | Which companies | Only folders of **listed** companies. Everything else returns 404, including the list of all folders and search across folders |
 

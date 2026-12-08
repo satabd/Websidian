@@ -7,7 +7,7 @@ updated: 2026-11-18
 # Guides
 
 > [!info] Sample content
-> This vault shows how RumailaHub's guides could be written in Obsidian and appear on the site by themselves. The text is illustrative; always confirm details with the official body before you act.
+> This vault shows how a community site's guides could be written in Obsidian and appear on the site by themselves. The text is illustrative; always confirm details with the official body before you act.
 
 Pick a category above, or start with one of these:
 
