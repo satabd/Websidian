@@ -1,7 +1,7 @@
 ---
 title: Known issues
 tags: [websidian, reference, issues]
-updated: 2026-12-07
+updated: 2026-12-08
 order: 3
 description: Limits and gotchas, stated plainly
 ---
@@ -38,6 +38,8 @@ Details: [[Agents in the editor]].
 - **`Ctrl+P` still prints when the editor is embedded and the outer page has focus** — inside the Hermes dashboard, for instance. The editor page cancels the browser shortcut only for its own document. Use `Ctrl+Shift+P` for the palette, or the **✦ Writing help ▾** button / `Alt+W` for the actions ([[Editor hotkeys and commands]]).
 - **Hermes cannot run with no tools at all**, so the `hermes-cli` backend runs with whatever toolsets Hermes has enabled unless `assist.toolsets` narrows it; the prompt is a rewrite instruction and the cwd is the temp folder, but it is a wider surface than the Claude CLI's `--tools ""` ([[Writing help]]).
 - **The rename signs everyone out once.** Cookies moved from `md2html_*` to `websidian_*` on 2026-09-16, so the first visit after upgrading needs a fresh sign-in. Share-token links still work — the token is in the link.
+- **A reverse proxy on the same computer must add `X-Forwarded-For`** (or `Forwarded` / `X-Real-IP`). Without it, its visitors count as local and can read `/_stats` and the full `/_health`: site names and counters, no note text. Caddy and Traefik add it by default. nginx needs `proxy_set_header X-Forwarded-For`.
+- **A stop waits at most 8 s for requests in progress.** A longer download or agent turn is cut. Set `WEBSIDIAN_STOP_WAIT_MS`, and give Docker a longer `stop_grace_period`.
 - **Server changes need a restart** of `npm start`; browser changes a `Ctrl+Shift+R` — [[Quick start]].
 - **Sessions end on restart** unless `edit.secret` is set.
 - **`localhost` cookie clash** between two servers on different ports: use `127.0.0.1`.

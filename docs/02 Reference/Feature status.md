@@ -1,7 +1,7 @@
 ---
 title: Feature status
 tags: [websidian, reference, status]
-updated: 2026-12-07
+updated: 2026-12-08
 order: 1
 description: Done, partial, in progress, missing
 ---
@@ -30,6 +30,7 @@ description: Done, partial, in progress, missing
 | **Page security: per-reader access** — `access` rules, reader identity from the host, filtered views, and `connect()` (gateway, pages, enrich) | ✅ 2026-11-29, browser-tested as five users on sample companies. Not installed on a live site | [[Page parts and page security#Page security]] |
 | **Themes for embedded content** — `data-wsd-theme` (`host` follows the main site, five ready-made themes, your own), `<websidian-theme>` picker, `Websidian.setTheme()` | ✅ 2026-11-29, browser-tested with real CSS frameworks | [[Fitting into any site#Themes]] |
 | **Fits into other sites** — 7 server setups, 7 kinds of page styles, React 18, strict CSP; clean start, stop and restart; `Websidian.reset()`; a real HTML reader for host templates | ✅ 2026-11-29 on local test sites. Chrome only, no live site | [[Fitting into any site]] |
+| **Clean stop and private counters** — `SIGTERM`/`SIGINT` finish requests in progress (up to 8 s), save the index and exit 0; `/_health` answers 503 while stopping; `/_stats` and the full `/_health` only for `adminToken`, `edit.token` or a direct local request | ✅ 2026-12-08: `docker stop` measured at 1.4 s with exit 0 (was 10 s, exit 137); tests on Linux (Node 22) and Windows; both fixes removed on purpose made the new tests fail | [[Deploying#Docker]] |
 | **Only changed files are processed** — a watchdog on the vault; the index, views, saved pages and search update only what changed; a safety check for anything it misses | ✅ 2026-12-01, tested on local Windows and Linux disks. A Windows folder in Docker reports nothing, so it's checked every minute. Real network drives not tested | [[Architecture#Only what changed]] |
 | **Search of large sites in a worker thread** (from 1,000 notes) — pages stay fast while people search | ✅ 2026-12-01, the same answers as without it for 4 kinds of readers; 13 deliberate breaks caught. Not on a live site | [[Architecture#Search in a worker thread]] |
 | **Saved index** — a restart reads only the notes that changed; off on sites with `access` unless asked for | ✅ 2026-12-01, 13 deliberate breaks caught; Windows and Linux. Not on a live site | [[Architecture#The saved index]] |

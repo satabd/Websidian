@@ -2,13 +2,36 @@
 title: Work log
 tags: [websidian, log]
 aliases: [Changelog]
-updated: 2026-12-07
+updated: 2026-12-08
 order: 5
 description: What changed each session, newest first
 ---
 # Work log
 
 Newest first. One entry per working session: what changed, what was learned, what is next.
+
+## 2026-12-08 — a clean stop, and private server counters
+The two gaps from the health check below are fixed.
+
+- **Clean stop.** On `SIGTERM` (`docker stop`, systemd, Kubernetes) or `SIGINT` (Ctrl+C), Websidian takes no new connections. It lets requests in progress finish for up to 8 s (`WEBSIDIAN_STOP_WAIT_MS`), and closes idle keep-alive connections at once. It also stops watchers and agent processes, saves the index and stops the search worker, then exits 0. A second signal stops it at once (exit 1). While stopping, `/_health` answers 503. `docker-compose.yml` now has `init: true`.
+  - Measured in a container run like the Dockerfile (`node` as the first process, no `--init`): `docker stop` went from 10 s with exit code 137 to 1.4 s with exit 0. The server itself stopped in 29 ms.
+- **Server counters are private.** `/_stats` and the full `/_health` (site names, note counts, version) answer only a request with `adminToken` or a site's `edit.token` (`Authorization: Bearer`), or a direct request on the same computer. Everyone else gets `{"ok":true}` from `/_health` and 404 from `/_stats`. A request with `X-Forwarded-For`, `Forwarded` or `X-Real-IP` doesn't count as local. So Docker's health check, the Hermes and OpenClaw supervisors and API clients that send a site's token keep working.
+- **Tests:** a new `test/shutdown.test.js` (3 tests) and a new test in `server-ops.test.js`. On Windows, 469 passed, 0 failed and 4 skipped, because Windows can't send a signal to another process. On Linux with Node 22.23.4 in Docker, all 473 passed. With both fixes removed on purpose, all 4 new tests failed.
+- **Learned:** a reverse proxy on the same computer that doesn't add `X-Forwarded-For` would let visitors read the counters. Caddy and Traefik add it by default. nginx needs `proxy_set_header X-Forwarded-For`.
+
+## 2026-12-08 — a health check: is it ready for production, and is it fast?
+No code changed. Checked on the code of commit `793fb78`.
+
+- **Load test** (`npm run load -- --companies 1000`, Node 24.22.1, same laptop, one run): no server crash.
+  - Start: 2.6 s, or 2.0 s with a saved index. The first start after a reboot took 7.7 s, because the disk cache was empty.
+  - Profiles as data: 3,319/s. Photos: 3,696/s. Signed-in companies: 2,099/s. Edits: 4 files checked, no full comparison.
+  - Pages while 10 people search: 278/s with search on the main thread, 3,251/s with the worker.
+  - These are lower than the run of 2026-12-01 (Node 25.1.0). Single runs on a laptop vary, so this is not proof of a slowdown. Run both versions on one Node to compare.
+- **RumailaHub pilot pages** (development mode, 10 at once): note page 885/s, sitemap 553/s, files API 337/s, profile 116/s. A missing profile is just as slow (126/s), so the profile's time is RumailaHub's own page, not Websidian. Websidian adds about 3 ms to a profile.
+- **Found:**
+  - The Dockerfile runs `node` as the container's first process without a handler for `SIGTERM`. `docker stop` waits 10 s and then kills it (exit code 137). Requests in progress are cut.
+  - `/_stats` and `/_health` are open to anyone who can reach Websidian. They show site names, note counts and cache counters, not note text.
+- **Not checked:** `npm audit` (it needs the registry), Linux speed, a real server, memory over days.
 
 ## 2026-12-07 — a pilot in the real RumailaHub app
 The ask: is Websidian ready for search engines, does it fit into real sites easily, and how would RumailaHub's public pages use it?

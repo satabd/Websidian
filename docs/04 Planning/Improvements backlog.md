@@ -2,7 +2,7 @@
 title: Improvements backlog
 tags: [websidian, planning]
 aliases: [Suggestions, Backlog]
-updated: 2026-12-07
+updated: 2026-12-08
 order: 3
 description: Suggestions ranked by value for effort
 ---

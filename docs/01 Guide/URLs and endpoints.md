@@ -1,7 +1,7 @@
 ---
 title: URLs and endpoints
 tags: [websidian, reference]
-updated: 2026-11-29
+updated: 2026-12-08
 order: 10
 description: Every page and JSON route
 ---
@@ -44,8 +44,8 @@ Examples use the site slug `notes`.
 | `/_vendor/excalidraw/`, `/_vendor/react/`, `/_vendor/react-dom/` | The Excalidraw viewer and its fonts, from `node_modules` |
 | `/notes/_api/…` | Editor API — [[Editor API]] |
 | `/notes/sitemap.xml`, `/robots.txt` | For search engines |
-| `/_health` | Liveness |
-| `/_stats` | Cache, search and site counters. Each site's `work` shows `scans` (comparisons of all files), `checked` (files looked at), `read` (files read) and `missed` (changes the watchdog missed). If `missed` keeps growing, set `rescanSeconds` |
+| `/_health` | Liveness: `{"ok":true}`, or 503 while the server is stopping. Site names, note counts, version and uptime are added only for `adminToken`, a site's `edit.token` (`Authorization: Bearer`), or a direct request on the same computer |
+| `/_stats` | Only for `adminToken`, a site's `edit.token`, or a direct request on the same computer; 404 for everyone else. Cache, search and site counters. Each site's `work` shows `scans` (comparisons of all files), `checked` (files looked at), `read` (files read) and `missed` (changes the watchdog missed). If `missed` keeps growing, set `rescanSeconds` |
 | `POST /_purge?site=x` | Clear caches (needs `adminToken`) |
 | `POST /_hooks/git/notes` | Git webhook — [[Deploying]] |
 | `/_vendor/esm/<pkg>@<version>.js` | CodeMirror modules for the editor |

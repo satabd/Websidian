@@ -17,7 +17,7 @@ const { Renderer, RENDER_VERSION, escapeHtml, sameAnswers } = require('./render'
 const { menuPart, modeQuery, page, sitesIndex, graphDocument, exploreDocument, LAYOUT_VERSION } = require('./layout');
 const { buildGraph, viewsHash } = require('./graph');
 const { RenderCache } = require('./cache');
-const { enforce } = require('./auth');
+const { enforce, safeEqual } = require('./auth');
 const { RateLimiter } = require('./ratelimit');
 const { SearchIndex } = require('./search');
 const { IndexStore } = require('./indexstore');
@@ -147,7 +147,7 @@ app.disable('x-powered-by');
 app.set('etag', false);
 app.set('trust proxy', config.trustProxy || false);
 // Never let a browser guess a content type (an attachment sniffed as HTML would run on our origin).
-app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
+app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); if (stopping) res.set('Connection', 'close'); next(); });
 if (LOG) app.use((req, res, next) => {
   const t0 = process.hrtime.bigint();
   res.on('finish', () => { if (req.method !== 'HEAD' && !/^\/_(static|vendor)\//.test(req.path.replace(BASE, ''))) log('http', { method: req.method, path: req.originalUrl, status: res.statusCode, ms: Math.round(Number(process.hrtime.bigint() - t0) / 1e5) / 10, render: res.get('X-Render') || undefined }); });
@@ -184,11 +184,27 @@ r.get('/', (req, res) => {
   res.type('html').send(sitesIndex(vaults, BASE));
 });
 
+// Site names and counters are for the people who run this server: a request with `adminToken` or a site's
+// `edit.token` (Authorization: Bearer), or one made directly on this computer. A proxy on this computer must
+// add X-Forwarded-For (or Forwarded / X-Real-IP), so the visitors it passes on are not taken for local.
+function insider(req) {
+  const h = req.headers.authorization || '', token = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (token && ((config.adminToken && safeEqual(token, config.adminToken)) || vaults.some(v => v.editor && v.editor.token && safeEqual(token, v.editor.token)))) return true;
+  const a = (req.socket && req.socket.remoteAddress) || '';
+  const local = a === '::1' || a.startsWith('127.') || a.startsWith('::ffff:127.');
+  return local && !req.headers['x-forwarded-for'] && !req.headers.forwarded && !req.headers['x-real-ip'];
+}
+
 r.get('/_health', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (stopping) return res.status(503).json({ ok: false, stopping: true });
+  if (!insider(req)) return res.json({ ok: true });
   res.json({ ok: true, uptimeSec: Math.round((Date.now() - STARTED) / 1000), version: INSTALLED, sites: vaults.map(v => ({ slug: v.slug, notes: viewFor(v).notes.size, ok: fs.existsSync(v.root) })), cacheEntries: cache.size() });
 });
 
 r.get('/_stats', (req, res) => {
+  if (!insider(req)) return notFound(res, null, 'Not found');
+  res.set('Cache-Control', 'no-store');
   res.json({ cache: { ...cache.stats, entries: cache.size(), maxEntries: cache.maxEntries, disk: !!cacheDir }, renderVersion: RENDER_VERSION, layoutVersion: LAYOUT_VERSION, uptimeSec: Math.round((Date.now() - STARTED) / 1000),
     search: Object.fromEntries([...searchIndex.byVault].map(([k, v]) => [k, { docs: v.docs, builtAt: v.builtAt }])),
     sites: vaults.map(v => viewFor(v)).map(v => ({ slug: v.slug, notes: v.notes.size, files: v.files.size, work: v.work, listHash: v.listHash, linkHash: v.linkHash, snippets: v.snippets.map(s => s.name), auth: !!v.auth, access: !!v.access, edit: !!v.editor })) });
@@ -440,11 +456,39 @@ process.on('unhandledRejection', e => console.error('unhandled rejection:', e));
     v.watch();
     log('vault', { site: v.slug, notes: v.notes.size, files: v.files.size, snippets: v.snippets.length, auth: !!v.auth, root: v.root });
   }
-  app.listen(PORT, HOST, () => {
+  httpServer = app.listen(PORT, HOST, () => {
     console.log(`websidian listening on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}${BASE}/  (cache: ${cacheDir || 'memory only'})`);
     if (config.warm !== false) warmUp();
   });
 })();
+
+// ---- stop -------------------------------------------------------------------
+// On SIGTERM (docker stop, systemd, Kubernetes) or SIGINT (Ctrl+C): take no new connections, let requests in
+// progress finish for up to STOP_WAIT_MS, save the index, stop agents and the search worker, then exit 0.
+// A second signal stops at once. Docker waits 10 s before it kills, so the default wait is 8 s.
+let httpServer = null, stopping = false;
+const STOP_WAIT_MS = Number.isFinite(Number(process.env.WEBSIDIAN_STOP_WAIT_MS)) && process.env.WEBSIDIAN_STOP_WAIT_MS !== '' ? Math.max(0, Number(process.env.WEBSIDIAN_STOP_WAIT_MS)) : 8000;
+async function stop(signal) {
+  if (stopping) { console.log(`${signal} again: stopping now`); process.exit(1); }
+  stopping = true;
+  const t0 = Date.now();
+  console.log(`${signal}: finishing requests in progress, then stopping (waits at most ${STOP_WAIT_MS / 1000} s)`);
+  setTimeout(() => { console.warn('stopping took too long: exiting anyway'); process.exit(0); }, STOP_WAIT_MS + 2000).unref();
+  for (const v of vaults) { try { v.close(); } catch (e) { console.warn(`[${v.slug}] ${e.message}`); } }
+  for (const job of (agents && agents.running && agents.running.values()) || []) if (job.child) { try { job.child.kill(); } catch { /* gone */ } }
+  if (httpServer) {
+    const closed = new Promise(done => httpServer.close(() => done()));
+    httpServer.closeIdleConnections();
+    setTimeout(() => httpServer.closeAllConnections(), STOP_WAIT_MS).unref();
+    await closed;
+  }
+  await Promise.all(vaults.map(v => v.store && (v.store.close(), v.store.flush()))).catch(e => console.warn(`saving the index: ${e.message}`));
+  await Promise.resolve(searchIndex.worker && searchIndex.worker.close()).catch(() => {});
+  console.log(`stopped after ${Date.now() - t0} ms`);
+  process.exit(0);
+}
+process.on('SIGTERM', () => stop('SIGTERM'));
+process.on('SIGINT', () => stop('SIGINT'));
 
 // Pre-render everything in the background so first visits are instant too.
 async function warmUp() {

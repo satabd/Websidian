@@ -1,13 +1,15 @@
 ---
 title: Configuration
 tags: [websidian, guide, reference]
-updated: 2026-12-01
+updated: 2026-12-08
 order: 9
 description: Every key, with examples
 ---
 # Configuration
 
 The server reads `websidian.config.json` if it exists, else `md2html.config.json`, or the file named by the `WEBSIDIAN_CONFIG` / `MD2HTML_CONFIG` environment variable. Paths in it are relative to the config file.
+
+`WEBSIDIAN_STOP_WAIT_MS` sets how long requests in progress may take to finish when the server is told to stop. The default is 8000, because Docker kills a container after 10 s.
 
 `websidian.config.example.json` in the repo is a working starting point — it serves
 this vault (`docs/`). Copy it to `websidian.config.json` and edit. Both config
@@ -60,7 +62,7 @@ names are in `.gitignore`: the real one holds passwords, tokens and webhook secr
 | `edit.memoryLimits` | Character limits that trigger a warning on save, default `{ "MEMORY.md": 2200, "USER.md": 1375 }` (Hermes), for files in a `memories/` folder of an `untrusted` site |
 | `basePath` | Mount under a prefix, e.g. `/docs` |
 | `publicUrl` | Absolute URLs for sitemap / OpenGraph |
-| `adminToken` | Enables `POST /_purge` |
+| `adminToken` | Enables `POST /_purge`. With `Authorization: Bearer <adminToken>`, monitoring tools can read `/_stats` and the full `/_health` from another computer |
 | `cacheDir`, `diskCache`, `cache.maxEntries` | Render cache — see [[Architecture]]. `maxEntries` is how many rendered pages stay in memory (default 2,000). Sites with `access` don't save pages to disk, so raise it for a large one |
 | `searchWorker` | Sites with this many notes or more are searched in a worker thread, so searches don't slow down pages (default 1,000). `false` keeps all searches on the main thread, which needs less memory |
 | `warm` | Pre-render every note at start |

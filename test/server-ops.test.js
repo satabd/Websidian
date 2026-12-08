@@ -143,3 +143,19 @@ test('json logs carry http events', async () => {
   assert.ok(events.some(e => e.event === 'webhook' && e.ok === true));
   assert.ok(events.some(e => e.event === 'purge'));
 });
+
+test('health and stats: site names and counters only for the admin token or a direct local request', async () => {
+  const proxied = { 'x-forwarded-for': '203.0.113.9' };
+  const outside = await get('/_health', proxied);
+  assert.equal(outside.status, 200);
+  assert.deepEqual(await outside.json(), { ok: true });
+  assert.equal(outside.headers.get('cache-control'), 'no-store');
+  for (const h of [proxied, { forwarded: 'for=203.0.113.9' }, { 'x-real-ip': '203.0.113.9' }, { ...proxied, authorization: 'Bearer wrong' }, { ...proxied, authorization: 'Bearer tok-1' }]) {
+    assert.equal((await get('/_stats', h)).status, 404, JSON.stringify(h));
+    assert.equal((await (await get('/_health', h)).json()).sites, undefined, JSON.stringify(h));
+  }
+  const admin = { ...proxied, authorization: 'Bearer admin-1' };
+  assert.equal((await get('/_stats', admin)).status, 200);
+  assert.equal((await (await get('/_health', admin)).json()).sites.length, 3);
+  assert.equal((await get('/_stats')).status, 200);   // directly on this computer
+});

@@ -1,7 +1,7 @@
 ---
 title: Deploying
 tags: [websidian, guide, ops]
-updated: 2026-12-01
+updated: 2026-12-08
 order: 12
 description: A real host, HTTPS, and the git webhook
 ---
@@ -32,6 +32,8 @@ docker compose up websidian   # your vault, using ./config/websidian.config.json
 The `docs` service needs nothing configured. It mounts `./docs` read-only and runs it with `deploy/docs-site.config.json` — a public, read-only site with no `edit` block, so the editor does not exist at all. It is worth running once: **Websidian's own site is Websidian**, and it is the shortest honest demo of the whole idea.
 
 For your own vault, mount it **read-write** if you use the editor; read-only is right for a view-only site. Either way the cache lives in a named volume, and the image has a `HEALTHCHECK` on `/_health`.
+
+`docker stop` (or Ctrl+C) lets requests in progress finish for up to 8 s, then Websidian exits. While it stops, `/_health` answers 503, so a load balancer stops sending visitors. `/_stats` and the full `/_health` are only for `adminToken` or a direct request on the same computer. A reverse proxy on the same computer must add `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), or its visitors count as local.
 
 ## A public, read-only site
 

@@ -1,7 +1,7 @@
 ---
 title: Testing
 tags: [websidian, internals]
-updated: 2026-12-07
+updated: 2026-12-08
 order: 4
 description: Running and extending the suite
 ---
@@ -50,7 +50,8 @@ OpenClaw plugin: part of `npm test` (`integrations/openclaw/websidian/test/*.tes
 | `test/dotpath.test.js` | Install and vault under a dot-folder (`~/.hermes`): editor modules and attachments still served |
 | `test/editor.test.js` | Editor login, gates, API, import map, module serving, settings |
 | `test/cm-editor.test.js` | Editor modules in Node: syntax, link resolution, commands, suggestions, table and properties models |
-| `test/server.test.js`, `server-ops.test.js` | The real server over HTTP |
+| `test/server.test.js`, `server-ops.test.js` | The real server over HTTP, including who may read `/_stats` and the full `/_health` |
+| `test/shutdown.test.js` | `SIGTERM`/`SIGINT`: a download in progress finishes, new connections are refused, a stuck one is cut after `WEBSIDIAN_STOP_WAIT_MS`, a second signal stops at once. Skipped on Windows, which can't send signals to another process. Run it in Linux: `docker run --rm -v "<repo>:/src:ro" node:22-bookworm sh -c "cp -r /src /w && cd /w && npm test"` |
 | `test/hermes-install.test.js` | The *installed* layout (a copy, as `deploy/install-local.*` makes it): `/_health`, untrusted CSP + `nosniff`, every `/_static` and `/_vendor` asset resolving |
 | `test/docs-links.test.js` | This vault: every `[[wikilink]]` and embed resolves, every note has `title`/`tags`/`updated` |
 
